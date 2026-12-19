@@ -1575,6 +1575,7 @@ function makeDoc(...cards) {
   let projects = [];
   let dashCalls = 0;
   let savePolicyCalls = 0;
+  let initialPolicy;
   let workspaceAddEnabled = true;
   let workspacePickEnabled = true;
   let workspaceRemoveEnabled = true;
@@ -1600,7 +1601,8 @@ function makeDoc(...cards) {
         projects: projects.map((p) => ({ ...p })),
         plugins: [],
         connections: [{ id: "conn_ws", label: "Gemini · ws" }],
-        policies: projects.map((p) => ({
+        trustedGroup: { members: [], projects: [], revision: 0 },
+        policies: projects.filter(p => p.id !== "video-kit" || initialPolicy).map((p) => ({
           projectId: p.id,
           revision: 1,
           policy: {
@@ -1623,7 +1625,8 @@ function makeDoc(...cards) {
     },
     listApprovals: async () => ({ items: [] }),
     listActivity: async () => ({ items: [], nextCursor: null }),
-    saveProjectPolicy: async () => {
+    saveProjectPolicy: async (id, policy, revision) => {
+      initialPolicy = { id, policy, revision };
       savePolicyCalls += 1;
       return { revision: 2 };
     },
@@ -1782,7 +1785,17 @@ function makeDoc(...cards) {
   const menu2 = top0._shadow.querySelector(".gb-proj-menu");
   const optionTexts = menu2.querySelectorAll('[role="option"]').map((x) => x.textContent);
   assert.ok(optionTexts.some((t) => t.includes("demo-app")) && optionTexts.some((t) => t.includes("video-kit")));
-  const addMenuItem2 = menu2.querySelector('[data-action="open-workspace-add"]');
+  const changeDefault = menu2.querySelector('[data-action="set-default-workspace"]');
+  assert.equal(changeDefault.getAttribute("data-project-id"), "video-kit");
+  changeDefault.click();
+  await new Promise(r => setTimeout(r, 25));
+  assert.equal(projects.find(p => p.isDefault).id, "video-kit");
+  top0._shadow.querySelector(".gb-proj-trigger").click();
+  top0._shadow.querySelector('[data-action="set-default-workspace"]').click();
+  await new Promise(r => setTimeout(r, 25));
+  assert.equal(projects.find(p => p.isDefault).id, "demo-app");
+  top0._shadow.querySelector(".gb-proj-trigger").click();
+  const addMenuItem2 = top0._shadow.querySelector('[data-action="open-workspace-add"]');
   assert.ok(addMenuItem2, "多个工作区下拉菜单中也必须保留「＋ 添加工作区」");
 
   addMenuItem2.click();
@@ -1811,7 +1824,11 @@ function makeDoc(...cards) {
   emitEl(wsForm2b, "submit");
   await new Promise((r) => setTimeout(r, 30));
   assert.equal(projects.find((p) => p.id === "video-kit")?.isDefault, true, "同目录重复添加且 makeDefault:true 应设为默认工作区");
-  assert.equal(savePolicyCalls, 0, "全流程均未自动授予任何权限");
+  assert.equal(savePolicyCalls, 1, "只初始化没有策略的新工作区，切换默认工作区不重置权限");
+  assert.equal(initialPolicy.id, "video-kit");
+  assert.equal(initialPolicy.revision, 0);
+  assert.deepEqual(initialPolicy.policy, {connectionId: "conn_ws", read: "allow", write: "allow",
+    command: "allow", commandAllowPrefixes: [], delete: "ask", push: "ask", power: "ask", tasks: {}, plugins: {}});
 
   // 7C-2. 工作区目录浏览按钮（Native Host 选文件夹回填 + 取消保留原值 + 无能力时隐藏）
   top0._shadow.querySelector(".gb-proj-trigger").click();

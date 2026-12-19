@@ -1096,7 +1096,7 @@ button:disabled { cursor: not-allowed; opacity: 0.42; }
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
-  min-width: 212px;
+  min-width: min(272px, 78vw);
   max-width: 300px;
   padding: 4px;
   border-radius: 12px;
@@ -1247,6 +1247,36 @@ button:disabled { cursor: not-allowed; opacity: 0.42; }
   font-weight: 550;
   color: var(--ink-muted);
 }
+.gb-proj-set-default, .gb-proj-current-default {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: none;
+  white-space: nowrap;
+  border-radius: 999px;
+  color: var(--cobalt-ink);
+  background: var(--cobalt-soft);
+  font-weight: 600;
+}
+.gb-proj-current-default { border-color: transparent; padding: 2px 7px; }
+.gb-proj-current-default::before { content: "★"; }
+.gb-proj-set-default {
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  font-size: 11px;
+  cursor: pointer;
+  transition: background 140ms, border-color 140ms;
+}
+.gb-proj-set-default::before { content: "☆"; font-size: 14px; line-height: 1; }
+.gb-proj-set-default:enabled:hover {
+  border-color: currentColor;
+  background: var(--bg);
+}
+.gb-proj-set-default:enabled:hover::before { content: "★"; }
+.gb-proj-set-default:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+.gb-proj-set-default:disabled { opacity: .5; cursor: default; }
 .gb-proj-sep {
   height: 1px;
   margin: 3px 6px;
@@ -7205,6 +7235,8 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
     form.error = "";
     renderTop();
     try {
+      const cid = state.selectedConnectionId;
+      const previousIds = new Set(state.dashboard.projects.map(p => p.id));
       const added = await transport.addWorkspace(rawPath, rawName, makeDefault);
       if (destroyed) return;
       const nextId = typeof added?.id === "string" && added.id ? added.id : "";
@@ -7214,7 +7246,25 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
       state.riskConfirm = null;
       await refreshAll(true, false);
       if (destroyed) return;
-      if (nextId && state.dashboard?.projects?.some((p) => p.id === nextId)) {
+      const dash = state.dashboard;
+      const project = dash?.projects?.find(p => p.id === nextId);
+      if (project && !previousIds.has(nextId) && cid && dash.enforcement === "active" &&
+          dash.trustedGroup && !project.driveRoot && !project.driveRootDisabled &&
+          !dash.policies.some(row => row.projectId === nextId && row.policy.connectionId === cid)) {
+        // Revision zero prevents overwriting a concurrent edit or a group policy.
+        const policy = buildPresetPolicy("approve", cid, project, dash.plugins, supportsCommandPolicy(dash));
+        policy.write = "allow";
+        if (policy.command) policy.command = "allow";
+        try {
+          await transport.saveProjectPolicy(nextId, policy, 0);
+          await refreshAll(true, false);
+        } catch (error) {
+          await refreshAll(true, false);
+          showToast((getLang() === "en" ? "Workspace added. Check permissions: " : "工作区已添加，请检查权限：") + error.message, "error");
+          return;
+        }
+      }
+      if (project) {
         state.selectedProjectId = nextId;
         syncPolicySelection(true);
         renderAll();
@@ -9354,7 +9404,12 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
         el("span", { class: "gb-ws-label", text: tr("overlay.wsNameLabel") }),
         nameInput,
       ]),
-      defLabel
+      defLabel,
+      state.selectedConnectionId && state.dashboard?.trustedGroup
+        ? el("small", { text: getLang() === "en"
+          ? "New non-drive workspaces allow read, write and commands for this connection. Commands may delete files or push changes."
+          : "新增普通工作区默认允许当前连接读取、写入、执行命令。命令可删除文件或推送代码。其他工具询问。" })
+        : null
     );
 
     if (formState.error) {
@@ -9827,7 +9882,7 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
               el("span", { class: "gb-proj-item-main" }, [
                 el("span", { class: "gb-proj-item-name", text: p.id }),
                 boundToSession ? el("span", { class: "gb-proj-default", text: tr("overlay.sessionBoundBadge") }) : null,
-                p.isDefault ? el("span", { class: "gb-proj-default", text: tr("overlay.defaultBadge") }) : null,
+                p.isDefault ? el("span", { class: "gb-proj-default gb-proj-current-default", text: tr("overlay.defaultBadge") }) : null,
                 p.driveRootDisabled ? el("span", { class: "gb-proj-default", text: tr("overlay.driveRootDisabledBadge") }) : null,
               ]),
               selected ? el("span", { class: "gb-chip-dot" }) : null,
@@ -9842,8 +9897,36 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
             submitSessionProject(p.id);
           });
 
+          const row = el("div", { class: "gb-proj-row" }, [item]);
+          if (allowWorkspaceAdd && !p.isDefault && !p.driveRootDisabled) {
+            const setDefault = el("button", {
+              type: "button", class: "gb-proj-set-default", "data-action": "set-default-workspace",
+              "data-project-id": p.id,
+              text: getLang() === "en" ? "Set default" : "设为默认",
+              disabled: Boolean(state.defaultSaving || state.sessionProjectSaving || state.policyDirty),
+            });
+            setDefault.addEventListener("click", async ev => {
+              ev.stopPropagation();
+              if (state.defaultSaving) return;
+              state.defaultSaving = true;
+              try {
+                const result = await transport.addWorkspace(p.path, p.id, true);
+                if (!result?.isDefault || result.id !== p.id) throw new Error(tr("overlay.errUnknown"));
+                state.projectMenuOpen = false;
+                if (!curSessForHeader?.project && !state.pendingSessionProject) state.selectedProjectId = p.id;
+                await refreshAll(false, false);
+                showToast(tr("overlay.wsReadyDefault", { name: p.id }));
+              } catch (error) {
+                showToast(error.message || tr("overlay.errUnknown"), "error");
+              } finally {
+                state.defaultSaving = false;
+                renderAll();
+              }
+            });
+            row.append(setDefault);
+          }
           if (!allowWorkspaceRemove) {
-            menu.append(item);
+            menu.append(row);
           } else {
             const delBtn = el(
               "button",
@@ -9863,7 +9946,8 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
               state.removingProjectConfirmId = p.id;
               renderTop();
             });
-            menu.append(el("div", { class: "gb-proj-row" }, [item, delBtn]));
+            row.append(delBtn);
+            menu.append(row);
           }
         }
         if (canUnbindSessionProj) {
