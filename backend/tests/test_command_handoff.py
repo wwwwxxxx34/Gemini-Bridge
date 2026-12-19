@@ -48,6 +48,40 @@ def _sleep_cmd(seconds: float, marker: str = "done") -> str:
 
 
 class CommandHandoffTests(unittest.TestCase):
+    def test_incremental_output_is_replayable_and_preserves_unicode(self):
+        job = command_runtime.Job("j", "c", "demo", Path("."), SimpleNamespace(returncode=1))
+        data = "编译".encode()
+        job.stdout.extend(data[:4])
+        first = job.result()
+        self.assertEqual(first.stdout_tail, "编")
+        self.assertEqual(job.result(cursor=first.cursor).stdout_tail, "")
+        job.stdout.extend(data[4:] + b"abc")
+        job.stderr.extend(b"error")
+        job.done.set()
+        for _ in range(2):
+            page = job.result(4, first.cursor)
+            self.assertEqual((page.stdout_tail, page.stderr_tail), ("译a", "erro"))
+            self.assertTrue(page.more_output)
+            last = job.result(4, page.cursor)
+            self.assertEqual((last.stdout_tail, last.stderr_tail), ("bc", "r"))
+            self.assertFalse(last.more_output)
+            self.assertEqual(last.state, "failed")
+        with self.assertRaises(ValueError):
+            job.result(cursor="999:0")
+
+    def test_repeated_lines_and_retained_log_recovery(self):
+        log = command_runtime.LogBuffer()
+        data = b"building target\n" * 100 + b"error 1\nerror 2\n"
+        log.extend(data)
+        folded, pos, more = log.read(None, 8000, True, False)
+        self.assertIn("99 more times", folded)
+        self.assertTrue(folded.endswith("error 1\nerror 2\n"))
+        self.assertFalse(more)
+        self.assertEqual(log.read(0, 8000, True, True)[0], data.decode())
+        log.extend(b"x" * (command_runtime.LOG_LIMIT + 3))
+        self.assertEqual(len(log.data), command_runtime.LOG_LIMIT)
+        self.assertEqual(log.read(pos, 4, True, False), ("[3 earlier bytes omitted]\nxxxx", pos + 7, True))
+
     def test_run_command_caps_foreground_wait_and_command_status_long_polls(self):
         async def scenario():
             with tempfile.TemporaryDirectory() as tmp:
@@ -86,6 +120,10 @@ class CommandHandoffTests(unittest.TestCase):
                     self.assertEqual(final.exit_code, 0)
                     self.assertIn("finished-ok", final.stdout_tail)
                     self.assertLess(time.monotonic() - t3, 4.0)
+                    unchanged = await command_status(first.job_id, cursor=final.cursor)
+                    self.assertEqual((unchanged.stdout_tail, unchanged.stderr_tail), ("", ""))
+                    replay = await command_status(first.job_id, raw=True, tail_bytes=64000)
+                    self.assertIn("finished-ok", replay.stdout_tail)
                 finally:
                     for cb in ctx.shutdown:
                         await cb()

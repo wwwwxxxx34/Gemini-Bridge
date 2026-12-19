@@ -39,7 +39,7 @@ def git_exclusions(checkout):
     return [":(exclude,literal)" + root.relative_to(checkout).as_posix()
             for root in excluded_roots.get() if root.is_relative_to(checkout)]
 
-READ_SIZE = 64 * 1024
+READ_SIZE = 16 * 1024
 MAX_READ_BYTES = 1024 * 1024
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024
@@ -246,7 +246,7 @@ def add_file_tools(
     def list_directory(
         path: str = ".",
         offset: Annotated[int, Field(ge=0)] = 0,
-        limit: Annotated[int, Field(ge=1, le=200)] = 100,
+        limit: Annotated[int, Field(ge=1, le=200)] = 50,
     ) -> dict:
         """List files and folders in a local directory on the user's machine (列出本机目录与本地项目文件，含隐藏文件；优先于云端工作区). Use next_offset to page."""
         folder = get_path(path)
@@ -270,7 +270,7 @@ def add_file_tools(
         max_bytes: Annotated[int, Field(ge=1, le=MAX_READ_BYTES)] = READ_SIZE,
         encoding: Literal["utf8", "base64"] = "utf8",
     ) -> dict:
-        """Read a local file on the user's machine by byte range (读取本机文件/本地代码，默认 64 KiB，最高 1 MiB；优先于云端沙箱). Continue at next_offset. For whole files in a sandbox, use create_download_url or create_download_urls."""
+        """Read a local file on the user's machine by byte range (读取本机文件/本地代码，默认 16 KiB，最高 1 MiB；优先于云端沙箱). Continue at next_offset. For whole files in a sandbox, use create_download_url or create_download_urls."""
         p = get_path(path)
         if not stat.S_ISREG(p.stat().st_mode):
             raise ValueError("Only regular files may be read.")

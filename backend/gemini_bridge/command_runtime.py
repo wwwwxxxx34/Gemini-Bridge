@@ -1,8 +1,10 @@
 """Run owner-approved local development commands and track their process sessions."""
 import asyncio
+import codecs
 from collections import OrderedDict
 import contextlib
 from dataclasses import dataclass, field
+from itertools import groupby
 import os
 from pathlib import Path
 import shutil
@@ -52,7 +54,52 @@ class CommandResult(BaseModel):
     exit_code: int | None
     stdout_tail: str
     stderr_tail: str
+    cursor: str
+    more_output: bool
     elapsed_seconds: float
+
+
+def _fold_lines(text):
+    parts = []
+    for line, repeats in groupby(text.splitlines(keepends=True)):
+        count = sum(1 for _ in repeats)
+        marker = f"[previous line repeated {count - 1} more times]\n"
+        if count >= 3 and line.endswith("\n") and len(marker) < len(line) * (count - 1):
+            parts.append(line + marker)
+        else:
+            parts.append(line * count)
+    return "".join(parts)
+
+
+@dataclass
+class LogBuffer:
+    data: bytearray = field(default_factory=bytearray)
+    base: int = 0
+
+    def extend(self, chunk):
+        self.data.extend(chunk)
+        if len(self.data) > LOG_LIMIT:
+            self.base += len(self.data) - LOG_LIMIT
+            del self.data[:-LOG_LIMIT]
+
+    def read(self, offset, limit, done, raw):
+        end = self.base + len(self.data)
+        if offset is not None and offset > end:
+            raise ValueError("Cursor exceeds command output.")
+        start = max(self.base, end - limit if offset is None else offset)
+        stop = min(start + limit, end)
+        decoder = codecs.getincrementaldecoder("utf-8")("replace")
+        text = decoder.decode(self.data[start - self.base:stop - self.base], final=done and stop == end)
+        # Retry a partial UTF-8 character on the next page or poll.
+        position = stop - len(decoder.getstate()[0])
+        if position == start and stop < end:
+            raise ValueError("Increase tail_bytes to fit a UTF-8 character.")
+        if not raw:
+            text = _fold_lines(text)
+        skipped = start - (offset or 0)
+        if skipped:
+            text = f"[{skipped} earlier bytes omitted]\n" + text
+        return text, position, stop < end
 
 
 @dataclass
@@ -63,23 +110,26 @@ class Job:
     cwd: Path
     proc: asyncio.subprocess.Process
     started: float = field(default_factory=time.monotonic)
-    stdout: bytearray = field(default_factory=bytearray)
-    stderr: bytearray = field(default_factory=bytearray)
+    stdout: LogBuffer = field(default_factory=LogBuffer)
+    stderr: LogBuffer = field(default_factory=LogBuffer)
     done: asyncio.Event = field(default_factory=asyncio.Event)
     finished: float | None = None
     stop_reason: str | None = None
     windows_job: object | None = None
 
-    def result(self, tail_bytes=8000):
+    def result(self, tail_bytes=8000, cursor=None, raw=False):
         state = "running"
         if self.done.is_set():
             state = self.stop_reason or ("succeeded" if self.proc.returncode == 0 else "failed")
-        out = self.stdout[-tail_bytes:].decode("utf-8", "replace")
-        err = self.stderr[-tail_bytes:].decode("utf-8", "replace")
+        offsets = map(int, cursor.split(":")) if cursor else (None, None)
+        out_pos, err_pos = offsets
+        out, out_pos, more_out = self.stdout.read(out_pos, tail_bytes, self.done.is_set(), raw)
+        err, err_pos, more_err = self.stderr.read(err_pos, tail_bytes, self.done.is_set(), raw)
         return CommandResult(
             job_id=self.id, project=self.project, cwd=str(self.cwd), state=state,
             exit_code=self.proc.returncode if self.done.is_set() else None,
             stdout_tail=out, stderr_tail=err,
+            cursor=f"{out_pos}:{err_pos}", more_output=more_out or more_err,
             elapsed_seconds=round((self.finished or time.monotonic()) - self.started, 3),
         )
 
@@ -160,7 +210,6 @@ class CommandJobs:
         async def capture(stream, buffer):
             while chunk := await stream.read(8192):
                 buffer.extend(chunk)
-                del buffer[:-LOG_LIMIT]
 
         drains = asyncio.gather(capture(job.proc.stdout, job.stdout), capture(job.proc.stderr, job.stderr))
         try:
@@ -275,7 +324,7 @@ def register_commands(ctx):
                           )] = FOREGROUND_WAIT_CAP,
                           background: bool = False, project: str | None = None,
                           worktree: str | None = None) -> CommandResult:
-        """Run an owner-approved local shell command in a local project directory (在本机项目目录运行终端命令、测试或构建脚本，需本机确认). The working directory is project-scoped; commands use the local OS account. Use regular file and Git tools for those operations. Foreground wait is capped at 20 seconds because the Gemini MCP client aborts near 60-90s. Use background=true for dev servers or intentionally detached jobs; do not poll those until exit. For finite foreground jobs still running after handoff, call command_status(job_id, wait_seconds=35) until finished or redirected by the owner. Use stop_command to abort."""
+        """Run an owner-approved local shell command in a local project directory (在本机项目目录运行终端命令、测试或构建脚本，需本机确认). The working directory is project-scoped; commands use the local OS account. Use regular file and Git tools for those operations. Foreground wait is capped at 20 seconds because the Gemini MCP client aborts near 60-90s. Use background=true for dev servers or intentionally detached jobs; do not poll those until exit. For finite foreground jobs still running after handoff, call command_status(job_id, wait_seconds=35) with the latest cursor until finished or redirected by the owner. Use stop_command to abort."""
         # The Gemini Web MCP client aborts a single request between 60 and 90 seconds
         # (a 90-second response was dropped client-side), so hand off early: return
         # job_id first, then let command_status short-polling carry the wait.
@@ -287,8 +336,10 @@ def register_commands(ctx):
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False))
     async def command_status(job_id: str, tail_bytes: Annotated[int, Field(ge=1, le=LOG_LIMIT)] = 8000,
-                             wait_seconds: Annotated[float, Field(ge=0, le=STATUS_WAIT_MAX)] = 0) -> CommandResult:
-        """Read the last stdout and stderr, status and exit code of your command. wait_seconds (0-35) keeps this call open until the command finishes or the wait elapses; steering messages also end the wait without stopping the command. Repeat only for finite foreground jobs whose result is still needed."""
+                             wait_seconds: Annotated[float, Field(ge=0, le=STATUS_WAIT_MAX)] = 0,
+                             cursor: Annotated[str, Field(pattern=r"^[0-9]{1,20}:[0-9]{1,20}$")] | None = None,
+                             raw: bool = False) -> CommandResult:
+        """Pass the last cursor for new stdout/stderr only. If more_output, continue with cursor and wait_seconds=0 even after exit. Omit cursor for latest tail; raw=true, tail_bytes=64000 unfolds retained logs. Wait 0-35s for exit or steering; poll only needed finite jobs."""
         cid, _, _ = ctx.current_call()
         job = jobs.lookup(job_id, cid)
         if wait_seconds and not job.done.is_set():
@@ -299,7 +350,7 @@ def register_commands(ctx):
                         break
                     with anyio.move_on_after(0.25):
                         await job.done.wait()
-        return job.result(tail_bytes)
+        return job.result(tail_bytes, cursor, raw)
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, openWorldHint=False))
     async def stop_command(job_id: str) -> CommandResult:

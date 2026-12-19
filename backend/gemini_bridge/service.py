@@ -75,7 +75,7 @@ def server_instructions(platform: str | None = None) -> str:
         "也不要周期性轮询工具。任务完成后停止调用；用户提出新需求时再继续工作。"
         "用户插话先保存在本机，等下一次正常调用工具时随结果返回。"
         "例外：仅当当前任务需要等待有限时长的前台命令完成，且 run_command 或审批结果为 state=running 时，"
-        "连续调用 command_status(job_id, wait_seconds=35) 直到命令结束；收到用户转向时先处理新指令。"
+        "连续调用 command_status(job_id, wait_seconds=35) 并传上次返回的 cursor，直到命令结束；收到用户转向时先处理新指令。"
         "对主动指定 background=true 的后台任务或常驻服务，不要轮询到退出。\n\n"
         "工具返回的顶级 `_owner_messages` 或末尾单独的同名消息块按 `from` 区分来源："
         "`owner` 是用户的补充或转向指令，请按最新指令调整后续动作；其他来源署名表示本机脚本或构建任务回执。"
