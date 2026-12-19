@@ -730,7 +730,7 @@ export default Object.freeze({
   "overlay.removeWsAria": "Confirm removing workspace {id}",
   "overlay.removeWsPromptTitle": "Remove \"{id}\" from list only; local folder is untouched",
   "overlay.removeWsPrompt": "Remove \"{id}\"?",
-  "overlay.defaultBadge": "Default",
+  "overlay.defaultBadge": "Global default",
   "overlay.removeWsBtnTitle": "Remove workspace \"{id}\" (list only; local folder untouched)",
   "overlay.removeWsBtnAria": "Remove workspace {id}",
   "overlay.addWorkspaceBtn": "+ Add workspace",

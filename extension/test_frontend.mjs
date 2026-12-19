@@ -1785,6 +1785,7 @@ function makeDoc(...cards) {
   const menu2 = top0._shadow.querySelector(".gb-proj-menu");
   const optionTexts = menu2.querySelectorAll('[role="option"]').map((x) => x.textContent);
   assert.ok(optionTexts.some((t) => t.includes("demo-app")) && optionTexts.some((t) => t.includes("video-kit")));
+  assert.ok(top0._shadow.querySelector('[data-section="sync-summary"]'));
   const changeDefault = menu2.querySelector('[data-action="set-default-workspace"]');
   assert.equal(changeDefault.getAttribute("data-project-id"), "video-kit");
   changeDefault.click();
@@ -1827,8 +1828,8 @@ function makeDoc(...cards) {
   assert.equal(savePolicyCalls, 1, "只初始化没有策略的新工作区，切换默认工作区不重置权限");
   assert.equal(initialPolicy.id, "video-kit");
   assert.equal(initialPolicy.revision, 0);
-  assert.deepEqual(initialPolicy.policy, {connectionId: "conn_ws", read: "allow", write: "allow",
-    command: "allow", commandAllowPrefixes: [], delete: "ask", push: "ask", power: "ask", tasks: {}, plugins: {}});
+  assert.deepEqual(initialPolicy.policy, {connectionId: "conn_ws", read: "ask", write: "ask",
+    command: "ask", commandAllowPrefixes: [], delete: "ask", push: "ask", power: "ask", tasks: {}, plugins: {}});
 
   // 7C-2. 工作区目录浏览按钮（Native Host 选文件夹回填 + 取消保留原值 + 无能力时隐藏）
   top0._shadow.querySelector(".gb-proj-trigger").click();

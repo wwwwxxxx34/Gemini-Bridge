@@ -1096,7 +1096,7 @@ button:disabled { cursor: not-allowed; opacity: 0.42; }
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
-  min-width: min(272px, 78vw);
+  min-width: min(300px, 78vw);
   max-width: 300px;
   padding: 4px;
   border-radius: 12px;
@@ -7249,12 +7249,11 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
       const dash = state.dashboard;
       const project = dash?.projects?.find(p => p.id === nextId);
       if (project && !previousIds.has(nextId) && cid && dash.enforcement === "active" &&
-          dash.trustedGroup && !project.driveRoot && !project.driveRootDisabled &&
+          dash.trustedGroup && !dash.trustedGroup.members.includes(cid) && !project.driveRoot && !project.driveRootDisabled &&
           !dash.policies.some(row => row.projectId === nextId && row.policy.connectionId === cid)) {
         // Revision zero prevents overwriting a concurrent edit or a group policy.
         const policy = buildPresetPolicy("approve", cid, project, dash.plugins, supportsCommandPolicy(dash));
-        policy.write = "allow";
-        if (policy.command) policy.command = "allow";
+        policy.read = "ask";
         try {
           await transport.saveProjectPolicy(nextId, policy, 0);
           await refreshAll(true, false);
@@ -9407,8 +9406,8 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
       defLabel,
       state.selectedConnectionId && state.dashboard?.trustedGroup
         ? el("small", { text: getLang() === "en"
-          ? "New non-drive workspaces allow read, write and commands for this connection. Commands may delete files or push changes."
-          : "新增普通工作区默认允许当前连接读取、写入、执行命令。命令可删除文件或推送代码。其他工具询问。" })
+          ? "New non-drive workspaces allow trusted group members to read, write and run commands. Commands can delete files or push code. Outside the group, this connection asks for every tool."
+          : "新增普通工作区时，可信组成员可读取、写入、执行命令，其余工具询问。命令可删除文件或推送代码。当前连接若在组外，所有工具均询问。" })
         : null
     );
 
@@ -9668,6 +9667,29 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
     }
     box.append(button);
     return box;
+  }
+
+  function renderSyncSummary(dash, project) {
+    const group = dash.trustedGroup;
+    const cid = state.selectedConnectionId;
+    const zh = getLang() !== "en";
+    const names = new Map(dash.connections.map(c => [c.id, c.label]));
+    const label = id => names.get(id) || id.slice(-8);
+    const status = !group.members.length ? (zh ? "未设置可信组" : "No trusted group")
+      : !group.members.includes(cid) ? (zh ? "当前连接不在组内" : "Outside group")
+      : project.driveRoot ? (zh ? "整盘单独授权" : "Drive permissions are separate")
+      : !group.projects.includes(project.id) ? (zh ? "工作区未加入同步" : "Workspace excluded")
+      : (zh ? "权限同步至 " + group.members.length + " 个连接" : "Sync across " + group.members.length + " connections");
+    const detail = el("details", { class: "gb-box", "data-section": "sync-summary",
+      style: "display:block;padding:8px 12px;font-size:12px;line-height:1.6;overflow-wrap:anywhere" }, [
+      el("summary", { style: "cursor:pointer;color:var(--cobalt-ink)", text: label(cid) + " · " + status }),
+      el("div", { text: (zh ? "组员 · " : "Members · ") + (group.members.map(id => label(id) + " (" + id.slice(-8) + ")").join(", ") || "—") }),
+      el("div", { text: (zh ? "同步工作区 · " : "Workspaces · ") + (group.projects.join(", ") || "—") }),
+      el("div", { text: zh ? "仅同步权限设置。审批卡授权仅对当前连接生效。" : "Only settings sync. Card approvals stay on this connection." }),
+    ]);
+    detail.open = Boolean(state.syncSummaryOpen);
+    detail.addEventListener("toggle", () => { if (detail.isConnected) state.syncSummaryOpen = detail.open; });
+    return detail;
   }
 
   function renderGroup(dash) {
@@ -9950,6 +9972,10 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
             menu.append(row);
           }
         }
+        if (allowWorkspaceAdd && state.policyDirty && dash.projects.some(p => !p.isDefault && !p.driveRootDisabled)) {
+          menu.append(el("small", { style: "padding:4px 9px;color:var(--ink-muted)",
+            text: getLang() === "en" ? "Save permission changes before changing the default." : "请先保存权限更改，再切换全局默认工作区。" }));
+        }
         if (canUnbindSessionProj) {
           const defProj = dash.projects.find((p) => p.isDefault) ?? dash.projects[0];
           menu.append(el("div", { class: "gb-proj-sep", role: "separator" }));
@@ -10105,6 +10131,7 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
         const effectivePolicy = state.policyBaseline || draft;
         const summary = describePolicySummary(effectivePolicy, project, installedPlugins);
         const grouped = groupedProject(dash, project);
+        if (dash.trustedGroup && state.selectedConnectionId) body.append(renderSyncSummary(dash, project));
         const current = typeof effectivePolicy === "string" ? JSON.parse(effectivePolicy) : effectivePolicy;
         const trustedPreset = grouped && current?.read === "allow" && current.write === "allow" &&
           current.command === "allow" && [current.delete, current.push, current.power,

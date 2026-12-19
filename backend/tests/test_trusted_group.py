@@ -52,6 +52,16 @@ class TrustedGroupTests(unittest.TestCase):
         self.assertEqual(self.read("a")[1]["push"], "allow")
         self.assertEqual(self.read("d"), (0, {}))
 
+    def test_new_workspace_initialization_preserves_concurrent_policy(self):
+        self.store.configure_group("live", list("abc"), self.selected, 0)
+        policy = dict(self.read("a")[1], connectionId="d", read="ask", write="ask", command="ask")
+        self.store.save("demo", dict(policy, command="deny"), 0, self.projects, {"web"}, commands=True)
+        saved = self.read("d")
+        with self.assertRaises(Problem) as conflict:
+            self.store.save("demo", policy, 0, self.projects, {"web"}, commands=True)
+        self.assertEqual(conflict.exception.code, "revision_conflict")
+        self.assertEqual(self.read("d"), saved)
+
     def test_new_projects_and_disband(self):
         self.store.configure_group("live", list("abc"), {}, 0)
         self.projects["added"] = dict(root=str(self.directory / "added"), tasks={})
