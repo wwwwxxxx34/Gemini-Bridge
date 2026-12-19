@@ -136,8 +136,6 @@ export async function getDashboard(options = null) {
   return request("dashboard.get");
 }
 
-export const configureGroup = (members, projects, revision) =>
-  request("policy.group", { members, projects, revision });
 
 export const saveProjectPolicy = (projectId, policy, revision) =>
   request("policy.save", { projectId, policy, revision });

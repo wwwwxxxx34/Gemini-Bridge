@@ -45,6 +45,7 @@ import {
   renderApprovalsPanel,
   renderDesktopStopButton,
   renderOverviewPanel,
+  buildPresetPolicy,
   renderPermissionsPanel,
 } from "./renderers.js";
 
@@ -652,24 +653,8 @@ const handlers = {
     const dash = state.dashboard;
     if (!dash || !state.selectedProjectId) return;
     const project = dash.projects.find((p) => p.id === state.selectedProjectId);
-    const tasks = {};
-    for (const t of project?.tasks ?? []) tasks[t] = "ask";
-    const plugins = {};
-    for (const pl of dash.plugins ?? []) {
-      if (pl?.permissionKey) plugins[pl.permissionKey] = "ask";
-    }
-    const withCommand = supportsCommandPolicy(dash, state.policyDraft);
-    state.policyDraft = {
-      connectionId: state.selectedConnectionId,
-      read: "allow",
-      write: "ask",
-      delete: "ask",
-      push: "ask",
-      power: "ask",
-      ...(withCommand ? { command: "ask", commandAllowPrefixes: [] } : {}),
-      tasks,
-      plugins,
-    };
+    state.policyDraft = buildPresetPolicy("approve", state.selectedConnectionId, project,
+      dash.plugins, supportsCommandPolicy(dash, state.policyDraft));
     updateDirtyFlag();
     if (dash.enforcement !== "active") {
       renderPermissionsPanel($("panel-permissions"), state, handlers);

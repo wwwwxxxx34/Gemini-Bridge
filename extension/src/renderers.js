@@ -3,6 +3,32 @@
 
 import { getLang, t } from "./i18n.js";
 
+export function buildPresetPolicy(mode, connectionId, project, installedPlugins = [], withCommand = false) {
+  const val = mode === "auto" ? "allow" : "ask";
+  const local = project && !project.driveRoot && !project.driveRootDisabled ? "allow" : val;
+  const tasks = {};
+  for (const t of project?.tasks ?? []) tasks[t] = val;
+  const plugins = {};
+  for (const pl of installedPlugins) {
+    if (pl?.permissionKey) plugins[pl.permissionKey] = val;
+  }
+  const policy = {
+    connectionId,
+    read: "allow",
+    write: local,
+    delete: val,
+    push: val,
+    power: val,
+    tasks,
+    plugins,
+  };
+  if (withCommand) {
+    policy.command = local;
+    policy.commandAllowPrefixes = [];
+  }
+  return policy;
+}
+
 export function describePolicySummary(rawPolicy, project, installedPlugins = []) {
   let policy = rawPolicy;
   if (typeof policy === "string" && policy) {
@@ -55,22 +81,19 @@ export function describePolicySummary(rawPolicy, project, installedPlugins = [])
     };
   }
 
-  // 严格审批预设：读取允许、写入询问，且所有高危项、命令行、任务与已装插件均未设为自动放行
-  const noExtraAllows =
-    policy.delete !== "allow" &&
-    policy.push !== "allow" &&
-    policy.power !== "allow" &&
-    (!hasCommand || (cmdVal !== "allow" && cmdPrefixes.length === 0)) &&
-    taskNames.every((tName) => taskVal(tName) !== "allow") &&
-    pluginKeys.every((k) => pluginVal(k) !== "allow");
-
-  if (policy.read === "allow" && policy.write === "ask" && noExtraAllows) {
+  const drive = project?.driveRoot || project?.driveRootDisabled;
+  const local = drive ? "ask" : "allow";
+  if (policy.read === "allow" && policy.write === local &&
+      policy.delete === "ask" && policy.push === "ask" && policy.power === "ask" &&
+      (!hasCommand || (cmdVal === local && cmdPrefixes.length === 0)) &&
+      taskNames.every(name => taskVal(name) === "ask") &&
+      pluginKeys.every(key => pluginVal(key) === "ask")) {
     return {
       mode: "approve",
       label: t("policy.approve"),
       barLabel: t("policy.approve"),
-      detail: t("policy.approveDetail"),
-      elevated: false,
+      detail: t(drive ? "policy.driveApprove" : "policy.approveDetail"),
+      elevated: Boolean(!drive && hasCommand),
       autoAllows: [],
     };
   }
@@ -1148,7 +1171,7 @@ export function renderPermissionsPanel(container, state, handlers) {
         t("perm.modeApproveTitle"),
         simpleMode === "approve" ? el("span", { class: "tag", "data-tone": "ask", text: t("perm.modeEnabledTag") }) : null,
       ]),
-      el("span", { class: "mode-card-desc", text: t("perm.modeApproveDesc") }),
+      el("span", { class: "mode-card-desc", text: t(project.driveRoot || project.driveRootDisabled ? "policy.driveApprove" : "perm.modeApproveDesc") }),
     ]
   );
   approveCard.addEventListener("click", () => handlers.onApplyApproveMode());

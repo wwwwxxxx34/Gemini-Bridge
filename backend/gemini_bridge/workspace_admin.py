@@ -240,10 +240,9 @@ class WorkspaceAdmin:
         if disk != updated:
             self.write_json(target, output)
         with self.store.tx() as db:
-            catalog = self._update_catalog(db, projects=entries, default=default)
+            self._update_catalog(db, projects=entries, default=default)
             if on_tx:
                 on_tx(db)
-            self.store.update_group_projects(db, catalog)
         self.projects.config = updated
 
     def add(self, path, name="", make_default=False):

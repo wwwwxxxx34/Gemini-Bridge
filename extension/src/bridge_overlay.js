@@ -25,6 +25,7 @@ import {
 } from "./i18n.js";
 import {
   GEMINI_CONNECTED_APPS_URL,
+  buildPresetPolicy,
   describePolicySummary,
   el,
   formatAction,
@@ -3641,32 +3642,6 @@ function normalizePolicy(raw, connectionId, project, installedPlugins = [], with
   return normalized;
 }
 
-// 审批模式：读取放行，其余均需确认
-// 完全放开（自动放行）：全部核心、命令行、任务与已装插件权限均 allow（与网页确认自动跳过开关独立管控）
-function buildPresetPolicy(mode, connectionId, project, installedPlugins = [], withCommand = false) {
-  const val = mode === "auto" ? "allow" : "ask";
-  const tasks = {};
-  for (const t of project?.tasks ?? []) tasks[t] = val;
-  const plugins = {};
-  for (const pl of installedPlugins) {
-    if (pl?.permissionKey) plugins[pl.permissionKey] = val;
-  }
-  const policy = {
-    connectionId,
-    read: "allow",
-    write: val,
-    delete: val,
-    push: val,
-    power: val,
-    tasks,
-    plugins,
-  };
-  if (withCommand) {
-    policy.command = val;
-    policy.commandAllowPrefixes = [];
-  }
-  return policy;
-}
 
 function summarizeDiff(diffText) {
   const lines = diffText.split("\n");
@@ -7249,11 +7224,10 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
       const dash = state.dashboard;
       const project = dash?.projects?.find(p => p.id === nextId);
       if (project && !previousIds.has(nextId) && cid && dash.enforcement === "active" &&
-          dash.trustedGroup && !dash.trustedGroup.members.includes(cid) && !project.driveRoot && !project.driveRootDisabled &&
+          !project.driveRoot && !project.driveRootDisabled &&
           !dash.policies.some(row => row.projectId === nextId && row.policy.connectionId === cid)) {
-        // Revision zero prevents overwriting a concurrent edit or a group policy.
+        // Revision zero prevents overwriting a concurrent edit.
         const policy = buildPresetPolicy("approve", cid, project, dash.plugins, supportsCommandPolicy(dash));
-        policy.read = "ask";
         try {
           await transport.saveProjectPolicy(nextId, policy, 0);
           await refreshAll(true, false);
@@ -8779,11 +8753,6 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
     }
   }
 
-  function groupedProject(dash, project) {
-    return dash.trustedGroup?.members.includes(state.selectedConnectionId) &&
-      dash.trustedGroup.projects.includes(project?.id);
-  }
-
   async function applyApproveMode() {
     const dash = state.dashboard;
     if (!dash || !state.selectedProjectId) return;
@@ -8791,10 +8760,6 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
     const installedPlugins = Array.isArray(dash.plugins) ? dash.plugins : [];
     const withCommand = supportsCommandPolicy(dash, state.policyDraft);
     const nextPolicy = buildPresetPolicy("approve", state.selectedConnectionId, project, installedPlugins, withCommand);
-    if (groupedProject(dash, project)) {
-      nextPolicy.write = "allow";
-      if (withCommand) nextPolicy.command = "allow";
-    }
     state.policyDraft = nextPolicy;
     state.policyDirty = JSON.stringify(nextPolicy) !== state.policyBaseline;
     if (dash.enforcement !== "active") {
@@ -9404,10 +9369,10 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
         nameInput,
       ]),
       defLabel,
-      state.selectedConnectionId && state.dashboard?.trustedGroup
+      state.selectedConnectionId && state.dashboard?.enforcement === "active"
         ? el("small", { text: getLang() === "en"
-          ? "New non-drive workspaces allow trusted group members to read, write and run commands. Commands can delete files or push code. Outside the group, this connection asks for every tool."
-          : "新增普通工作区时，可信组成员可读取、写入、执行命令，其余工具询问。命令可删除文件或推送代码。当前连接若在组外，所有工具均询问。" })
+          ? "New non-drive workspaces allow this connection to read, write and run commands. Commands can delete files or push code. Other tools ask."
+          : "新增普通工作区默认允许当前连接读取、写入和执行命令，其他工具询问。命令可删除文件或推送代码。" })
         : null
     );
 
@@ -9666,97 +9631,6 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
       box.append(cancel);
     }
     box.append(button);
-    return box;
-  }
-
-  function renderSyncSummary(dash, project) {
-    const group = dash.trustedGroup;
-    const cid = state.selectedConnectionId;
-    const zh = getLang() !== "en";
-    const names = new Map(dash.connections.map(c => [c.id, c.label]));
-    const label = id => names.get(id) || id.slice(-8);
-    const status = !group.members.length ? (zh ? "未设置可信组" : "No trusted group")
-      : !group.members.includes(cid) ? (zh ? "当前连接不在组内" : "Outside group")
-      : project.driveRoot ? (zh ? "整盘单独授权" : "Drive permissions are separate")
-      : !group.projects.includes(project.id) ? (zh ? "工作区未加入同步" : "Workspace excluded")
-      : (zh ? "权限同步至 " + group.members.length + " 个连接" : "Sync across " + group.members.length + " connections");
-    const detail = el("details", { class: "gb-box", "data-section": "sync-summary",
-      style: "display:block;padding:8px 12px;font-size:12px;line-height:1.6;overflow-wrap:anywhere" }, [
-      el("summary", { style: "cursor:pointer;color:var(--cobalt-ink)", text: label(cid) + " · " + status }),
-      el("div", { text: (zh ? "组员 · " : "Members · ") + (group.members.map(id => label(id) + " (" + id.slice(-8) + ")").join(", ") || "—") }),
-      el("div", { text: (zh ? "同步工作区 · " : "Workspaces · ") + (group.projects.join(", ") || "—") }),
-      el("div", { text: zh ? "仅同步权限设置。审批卡授权仅对当前连接生效。" : "Only settings sync. Card approvals stay on this connection." }),
-    ]);
-    detail.open = Boolean(state.syncSummaryOpen);
-    detail.addEventListener("toggle", () => { if (detail.isConnected) state.syncSummaryOpen = detail.open; });
-    return detail;
-  }
-
-  function renderGroup(dash) {
-    const group = dash.trustedGroup;
-    const zh = getLang() !== "en";
-    const box = el("div", { class: "gb-box", "data-section": "trusted-group" });
-    const title = zh ? "可信连接组" : "Trusted connections";
-    const toggle = el("button", { type: "button", class: "gb-mini-btn",
-      text: title + " · " + group.members.length, "aria-expanded": String(Boolean(state.groupDraft)) });
-    box.append(toggle);
-    toggle.addEventListener("click", () => {
-      state.groupDraft = state.groupDraft ? null : {
-        members: new Set(group.members), projects: new Map(dash.projects
-          .filter(p => group.projects.includes(p.id)).map(p => [p.id, p.path])),
-        revision: group.revision, confirmed: false,
-      };
-      renderTop();
-    });
-    const draft = state.groupDraft;
-    if (!draft) return box;
-    const hint = text => box.append(el("p", { style: "font-size:12px;line-height:1.5", text }));
-    hint(zh ? "选至少两个连接。新增勾选的项目，以及今后新增的普通项目，将自动允许读取、写入、命令，其他操作询问。更换成员会重置勾选项目的策略。"
-      : "Select at least two connections. Newly selected and future non-drive projects allow read, write and commands. Other tools ask. Changing members resets selected policies.");
-    const check = (text, checked, update) => {
-      const input = el("input", { type: "checkbox", checked });
-      input.addEventListener("change", () => {
-        draft.confirmed = false;
-        update(input.checked);
-        renderTop();
-      });
-      box.append(el("label", { style: "display:flex;gap:6px;align-items:center;overflow-wrap:anywhere;padding:4px 0" },
-        [input, el("span", { text })]));
-    };
-    const names = new Map(dash.connections.map(c => [c.id, c.label]));
-    for (const id of new Set([...names.keys(), ...draft.members])) {
-      check((names.get(id) || (zh ? "离线" : "Offline")) + " · " + id.slice(-8), draft.members.has(id),
-        on => on ? draft.members.add(id) : draft.members.delete(id));
-    }
-    hint(zh ? "同步设置的项目（整盘除外）" : "Sync settings for these projects (except drives)");
-    for (const p of dash.projects.filter(p => !p.driveRoot)) {
-      check(p.id + " · " + p.path, draft.projects.get(p.id) === p.path,
-        on => on ? draft.projects.set(p.id, p.path) : draft.projects.delete(p.id));
-    }
-    hint(zh ? "审批卡授权仅对当前连接生效。取消勾选只停止同步，已有权限保留。清空连接可解散组。"
-      : "Approval cards stay local. Unchecking stops sync and keeps permissions. Clear all members to disband.");
-    check(zh ? "确认应用。允许命令可绕过删除、推送和电源询问。" : "Confirm. Commands can bypass delete, push and power prompts.",
-      draft.confirmed, on => { draft.confirmed = on; });
-    const apply = el("button", { type: "button", class: "gb-btn-primary",
-      disabled: draft.busy || !draft.confirmed || draft.members.size === 1 || state.policyDirty,
-      text: state.policyDirty ? tr("overlay.unsavedChanges") : (zh ? "应用组设置" : "Apply group") });
-    apply.addEventListener("click", async () => {
-      draft.busy = true;
-      apply.disabled = true;
-      try {
-        await transport.configureGroup([...draft.members], draft.members.size ? Object.fromEntries(draft.projects) : {}, draft.revision);
-        state.groupDraft = null;
-        await refreshAll(true, true);
-        showToast(zh ? "可信组设置已保存" : "Trusted group saved");
-      } catch (error) {
-        draft.busy = false;
-        state.groupDraft = null;
-        showToast(error.message || tr("overlay.errUnknown"), "error");
-        await refreshAll(false, true);
-      }
-      renderTop();
-    });
-    box.append(apply);
     return box;
   }
 
@@ -10130,13 +10004,12 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
         const saving = state.policySaveState === "saving";
         const effectivePolicy = state.policyBaseline || draft;
         const summary = describePolicySummary(effectivePolicy, project, installedPlugins);
-        const grouped = groupedProject(dash, project);
-        if (dash.trustedGroup && state.selectedConnectionId) body.append(renderSyncSummary(dash, project));
-        const current = typeof effectivePolicy === "string" ? JSON.parse(effectivePolicy) : effectivePolicy;
-        const trustedPreset = grouped && current?.read === "allow" && current.write === "allow" &&
-          current.command === "allow" && [current.delete, current.push, current.power,
-            ...Object.values(current.tasks || {}), ...Object.values(current.plugins || {})].every(v => v === "ask");
-        const simpleMode = grouped ? (trustedPreset ? "approve" : summary.mode === "auto" ? "auto" : "custom") : summary.mode;
+        const simpleMode = summary.mode;
+        if (state.selectedConnectionId) {
+          const conn = dash.connections.find(c => c.id === state.selectedConnectionId);
+          body.append(el("div", { style: "font-size:12px;color:var(--ink-muted);overflow-wrap:anywhere",
+            text: (conn?.label || state.selectedConnectionId.slice(-8)) + (getLang() === "en" ? " · Independent mode" : " · 独立模式") }));
+        }
 
         if ((!desktop || currentChatSession(dash)) && dash?.capabilities?.sessionModes && typeof transport.setSessionMode === "function") {
           const curSess = currentChatSession(dash);
@@ -10205,8 +10078,7 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
             ]),
             el("span", {
               class: "gb-mode-desc",
-              text: grouped ? (getLang() === "en" ? "Group · Allow read, write and commands. Ask for other tools."
-                : "可信组 · 允许读取、写入和命令，其他工具询问。") : tr("overlay.modeApproveDesc"),
+              text: tr(project.driveRoot || project.driveRootDisabled ? "policy.driveApprove" : "overlay.modeApproveDesc"),
             }),
           ]
         );
@@ -10559,7 +10431,6 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
             }),
           ]);
           adv.append(connectorBox);
-          if (dash.trustedGroup && transport.configureGroup) adv.append(renderGroup(dash));
 
           // 界面语言切换（与侧边栏、桌面托盘和后端共享偏好）
           const langSel = el("select", {
@@ -13993,7 +13864,6 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
           origin: state.dashboard?.service?.origin ?? "",
           enf: state.dashboard?.enforcement,
           proj: state.selectedProjectId,
-          groupRevision: state.dashboard?.trustedGroup?.revision,
           driveRoots: [state.dashboard?.driveRootsAllowed, state.dashboard?.driveRootsLocked],
           projs: (state.dashboard?.projects ?? []).map((p) => `${p.id}:${p.isDefault ? 1 : 0}`),
           sess: curSessForSig

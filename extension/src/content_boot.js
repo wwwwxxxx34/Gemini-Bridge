@@ -134,8 +134,6 @@
       const chatPath = typeof options === "string" ? options : options?.chatPath;
       return sendOp("dashboard.get", chatPath ? { chatPath } : {});
     },
-    configureGroup: (members, projects, revision) =>
-      sendOp("policy.group", { members, projects, revision }),
     saveProjectPolicy: (projectId, policy, revision) =>
       sendOp("policy.save", { projectId, policy, revision }),
     listApprovals: () => sendOp("approvals.list"),

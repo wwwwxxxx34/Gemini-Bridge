@@ -16,6 +16,7 @@ import { MockWorkbenchBackend } from "./src/mock_fixtures.js";
 // 既有前端回归用例断言简体中文文案，此处显式锁定 zh-CN；末尾第 15 节另行验证 en 模式渲染
 setUiLangPref("zh-CN", { persistLocal: false, silent: true });
 import {
+  buildPresetPolicy,
   describePolicySummary,
   formatAction,
   formatInstallCommand,
@@ -400,16 +401,19 @@ function makeDoc(...cards) {
   const project = { id: "demo", tasks: ["build", "test"] };
   const plugins = [{ permissionKey: "godot", name: "Godot 试玩" }];
 
+  const disk = buildPresetPolicy("approve", "cid", {driveRoot:true}, [], true);
+  assert.equal(disk.write, "ask");
+  assert.equal(disk.command, "ask");
+  const regular = buildPresetPolicy("approve", "cid", {tasks:["build"]}, [{permissionKey:"web"}], true);
+  assert.deepEqual(regular.tasks, {build:"ask"});
+  assert.deepEqual(regular.plugins, {web:"ask"});
+  assert.equal(regular.command, "allow");
+  assert.equal(describePolicySummary({...regular, write:"ask", command:"ask"}, project, plugins).mode, "custom");
   // 2A. 严格审批模式
   const approveSummary = describePolicySummary(
     {
-      read: "allow",
-      write: "ask",
-      delete: "ask",
-      push: "deny",
-      power: "deny",
-      tasks: { build: "ask", test: "deny" },
-      plugins: { godot: "ask" },
+      read: "allow", write: "allow", delete: "ask", push: "ask", power: "ask",
+      tasks: { build: "ask", test: "ask" }, plugins: { godot: "ask" },
     },
     project,
     plugins
@@ -516,15 +520,11 @@ function makeDoc(...cards) {
   assert.equal(formatAction("write_project_files"), "批量写入项目文件");
   assert.equal(formatAction("patch_project_files"), "批量修改项目文件（补丁）");
 
-  // 2G. 命令行权限摘要校验（默认 ask=审批，同类放行=自定义提示，command=allow=高权限自定义）
+  // 2G. Explicit command permissions
   const cmdApprove = describePolicySummary(
     {
       read: "allow",
-      write: "ask",
-      delete: "ask",
-      push: "deny",
-      power: "deny",
-      command: "ask",
+      write: "allow", delete: "ask", push: "ask", power: "ask", command: "allow",
       commandAllowPrefixes: [],
       tasks: {},
       plugins: {},
@@ -1601,7 +1601,6 @@ function makeDoc(...cards) {
         projects: projects.map((p) => ({ ...p })),
         plugins: [],
         connections: [{ id: "conn_ws", label: "Gemini · ws" }],
-        trustedGroup: { members: [], projects: [], revision: 0 },
         policies: projects.filter(p => p.id !== "video-kit" || initialPolicy).map((p) => ({
           projectId: p.id,
           revision: 1,
@@ -1785,7 +1784,7 @@ function makeDoc(...cards) {
   const menu2 = top0._shadow.querySelector(".gb-proj-menu");
   const optionTexts = menu2.querySelectorAll('[role="option"]').map((x) => x.textContent);
   assert.ok(optionTexts.some((t) => t.includes("demo-app")) && optionTexts.some((t) => t.includes("video-kit")));
-  assert.ok(top0._shadow.querySelector('[data-section="sync-summary"]'));
+  assert.ok(top0._shadow.textContent.includes("Independent mode") || top0._shadow.textContent.includes("独立模式"));
   const changeDefault = menu2.querySelector('[data-action="set-default-workspace"]');
   assert.equal(changeDefault.getAttribute("data-project-id"), "video-kit");
   changeDefault.click();
@@ -1828,8 +1827,8 @@ function makeDoc(...cards) {
   assert.equal(savePolicyCalls, 1, "只初始化没有策略的新工作区，切换默认工作区不重置权限");
   assert.equal(initialPolicy.id, "video-kit");
   assert.equal(initialPolicy.revision, 0);
-  assert.deepEqual(initialPolicy.policy, {connectionId: "conn_ws", read: "ask", write: "ask",
-    command: "ask", commandAllowPrefixes: [], delete: "ask", push: "ask", power: "ask", tasks: {}, plugins: {}});
+  assert.deepEqual(initialPolicy.policy, {connectionId: "conn_ws", read: "allow", write: "allow",
+    command: "allow", commandAllowPrefixes: [], delete: "ask", push: "ask", power: "ask", tasks: {}, plugins: {}});
 
   // 7C-2. 工作区目录浏览按钮（Native Host 选文件夹回填 + 取消保留原值 + 无能力时隐藏）
   top0._shadow.querySelector(".gb-proj-trigger").click();
@@ -4452,13 +4451,13 @@ function makeDoc(...cards) {
     await new Promise((r) => setTimeout(r, 20));
     assert.equal(skipVal, true, "手动确认后应开启自动跳过网页确认");
 
-    // 3) 切回「审批」→ 本机策略恢复 ask，但 skipVal 保持 true 不被连带改动
+    // 3) 切回「审批」→ 本机恢复审批预设，但 skipVal 保持 true 不被连带改动
     const approveBtn = topShadow.querySelectorAll(".gb-mode-card").find((b) => b.getAttribute("data-auto") !== "true");
     assert.ok(approveBtn, "应渲染审批模式按钮");
     approveBtn.click();
     await new Promise((r) => setTimeout(r, 30));
     assert.equal(savedPolicies.length, 2);
-    assert.equal(savedPolicies[1].policy.write, "ask");
+    assert.equal(savedPolicies[1].policy.write, "allow");
     assert.equal(skipVal, true, "切回本机「审批」模式不应意外关闭用户单独开启的自动跳过开关");
   } finally {
     ov.destroy();
@@ -5530,7 +5529,6 @@ function makeDoc(...cards) {
     let driveAllowed = false;
     let locked = false;
     const setCalls = [];
-    const groupCalls = [];
     const addCalls = [];
     const makeDash = () => {
       const projects = [
@@ -5547,7 +5545,6 @@ function makeDoc(...cards) {
         projects,
         plugins: [],
         connections: ["conn_ws", "second", "third"].map(id => ({ id, label: id })),
-        trustedGroup: { members: [], projects: [], revision: 0 },
         policies: projects.map((p) => ({
           projectId: p.id,
           revision: 1,
@@ -5580,7 +5577,6 @@ function makeDoc(...cards) {
           getDashboard: async () => makeDash(),
           listApprovals: async () => ({ items: [] }),
           listActivity: async () => ({ items: [], nextCursor: null }),
-          configureGroup: async (...args) => groupCalls.push(args),
           setDriveRoots: async (allowed) => {
             setCalls.push(Boolean(allowed));
             if (!locked) driveAllowed = Boolean(allowed);
@@ -5617,22 +5613,6 @@ function makeDoc(...cards) {
       assert.ok(moreBtn, "advanced settings toggle should exist");
       moreBtn.click();
 
-      const groupSection = topShadow.querySelector('[data-section="trusted-group"]');
-      assert.ok(groupSection, "trusted connections should be available in advanced settings");
-      groupSection.querySelector("button").click();
-      assert.ok(topShadow.querySelector('[data-section="trusted-group"]').textContent.includes("Select at least two"));
-      const groupBox = () => topShadow.querySelector('[data-section="trusted-group"]');
-      assert.equal(groupBox().querySelectorAll("input").length, 5, "three accounts, one ordinary project and consent");
-      for (let i = 0; i < 5; i++) {
-        const cb = groupBox().querySelectorAll("input")[i];
-        cb.checked = true;
-        cb.dispatchEvent({ type: "change" });
-      }
-      const submitGroup = groupBox().querySelector(".gb-btn-primary");
-      assert.ok(!submitGroup.disabled);
-      submitGroup.click();
-      await new Promise(r => setTimeout(r, 20));
-      assert.deepEqual(groupCalls, [[["conn_ws", "second", "third"], { demo: makeDash().projects[0].path }, 0]]);
       const driveSection = topShadow.querySelector('[data-section="drive-roots"]');
       assert.ok(driveSection, "drive-roots section should render inside advanced settings");
       const toggle = driveSection.querySelector('[role="switch"]');

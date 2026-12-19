@@ -133,7 +133,6 @@ def dispatch(request, directory=None):
             "path.reveal": {"path"},
             "fileCards.resolve": {"fileRef", "chatPath"},
             "fileCards.reveal": {"fileRef", "chatPath"},
-            "policy.group": {"members", "projects", "revision"},
             "policy.save": {"projectId", "policy", "revision"},
             "approvals.list": set(),
             "approvals.decide": {"id", "decision"},
@@ -255,8 +254,6 @@ def dispatch(request, directory=None):
             data = native_add(store.catalog(instance), request, directory=directory)
         elif op == "projects.remove":
             data = native_remove(store.catalog(instance), request, directory=directory)
-        elif op == "policy.group":
-            data = store.configure_group(instance, request["members"], request["projects"], request["revision"])
         elif op == "policy.save":
             catalog = store.catalog(instance)
             data = store.save(
