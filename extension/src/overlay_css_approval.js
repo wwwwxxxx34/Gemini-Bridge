@@ -195,13 +195,13 @@ export const APPROVAL_CSS = `/* ================================================
 
 .gb-cmd-box {
   position: relative;
-  background: #181715;
-  --ink: #faf9f5;
-  --ink-muted: #bcb6ad;
-  --code-accent: #e8a55a;
+  background: #0e1015;
+  --ink: #eef1f8;
+  --ink-muted: #8e97aa;
+  --code-accent: #9cc0ff;
   --danger: #f48c84;
-  --accent-ink: #5db8a6;
-  --ink-sec: #d6cfc5;
+  --accent-ink: #8ab4f8;
+  --ink-sec: #b7bfd0;
   border: 1px solid var(--border);
   border-left: 2.5px solid color-mix(in srgb, var(--accent) 70%, transparent);
   border-radius: 11px;
@@ -352,9 +352,13 @@ export const APPROVAL_CSS = `/* ================================================
 .gb-btn-primary {
   padding: 0 16px;
   border: 0;
-  background: var(--accent);
+  background: linear-gradient(180deg, #4b80ff 0%, #3164e3 100%);
   color: #ffffff;
   font-weight: 580;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 12px -4px rgba(51, 103, 232, 0.48);
+}
+.gb-btn-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #5a8bff 0%, #3d70f0 100%);
 }
 .gb-btn-primary:active:not(:disabled) {
   background: var(--accent-hover);
@@ -389,7 +393,7 @@ export const APPROVAL_CSS = `/* ================================================
   border-color: rgba(255, 255, 255, 0.24);
 }
 .gb-root[data-theme="light"] .gb-split-btn:hover {
-  border-color: rgba(48, 38, 28, 0.24);
+  border-color: rgba(15, 23, 42, 0.24);
 }
 .gb-split-main,
 .gb-split-caret {
@@ -444,7 +448,7 @@ export const APPROVAL_CSS = `/* ================================================
   animation: gb-enter 0.14s ease both;
 }
 .gb-root[data-theme="light"] .gb-split-menu {
-  box-shadow: 0 12px 28px rgba(48, 38, 28, 0.16);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
 }
 .gb-split-opt {
   display: flex;

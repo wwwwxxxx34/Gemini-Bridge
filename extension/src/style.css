@@ -1,26 +1,27 @@
-/* Gemini Bridge · 暖色控制台，使用本机字体。 */
+/* Gemini Bridge · Gemini 原生星光玻璃控制台，使用本机字体。 */
 
 :root {
   color-scheme: light dark;
 
-  --canvas: #faf9f5;
-  --surface: #f5f0e8;
-  --surface-elevated: #efe9de;
-  --surface-hover: #e8e0d2;
-  --code-bg: #f5f0e8;
+  --canvas: #f7f9fc;
+  --canvas-glow: radial-gradient(120% 170px at 50% -36px, rgba(51, 103, 232, 0.1), transparent 72%);
+  --surface: #ffffff;
+  --surface-elevated: #eef2f9;
+  --surface-hover: #e3eaf5;
+  --code-bg: #f3f6fc;
 
-  --border: rgba(48, 38, 28, 0.08);
-  --border-strong: rgba(48, 38, 28, 0.15);
+  --border: rgba(15, 23, 42, 0.08);
+  --border-strong: rgba(15, 23, 42, 0.15);
 
-  --ink: #141413;
-  --ink-secondary: #3d3d3a;
-  --ink-muted: #6c6a64;
+  --ink: #111318;
+  --ink-secondary: #444b5a;
+  --ink-muted: #6f788a;
 
-  --accent: #cc785c;
-  --accent-hover: #a9583e;
+  --accent: #3367e8;
+  --accent-hover: #2555d0;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(204, 120, 92, 0.11);
-  --accent-soft-ink: #91452f;
+  --accent-soft: rgba(51, 103, 232, 0.11);
+  --accent-soft-ink: #1e4ec4;
 
   --ok: #1f7a4c;
   --ok-soft: rgba(31, 122, 76, 0.11);
@@ -34,43 +35,44 @@
   --diff-add-ink: #18623d;
   --diff-del-bg: rgba(198, 53, 46, 0.11);
   --diff-del-ink: #a5241e;
-  --diff-hunk-bg: rgba(204, 120, 92, 0.09);
-  --diff-hunk-ink: #a9583e;
+  --diff-hunk-bg: rgba(51, 103, 232, 0.09);
+  --diff-hunk-ink: #2758d4;
 
-  --pending-glow: 0 0 0 1px rgba(204, 120, 92, 0.24), 0 10px 26px -14px rgba(204, 120, 92, 0.28);
-  --shadow-card: 0 1px 2px rgba(48, 38, 28, 0.04);
-  --shadow-float: 0 10px 28px rgba(48, 38, 28, 0.12);
-  --focus-ring: #cc785c;
+  --pending-glow: 0 0 0 1px rgba(51, 103, 232, 0.24), 0 10px 26px -14px rgba(51, 103, 232, 0.28);
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-float: 0 10px 28px rgba(15, 23, 42, 0.12);
+  --focus-ring: #3367e8;
 
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
   --radius-pill: 9999px;
 
-  --font-ui: "StyreneB", "Inter", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --font-ui: "Google Sans", "Inter", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", "Roboto Mono", "Noto Sans Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --canvas: #181715;
-    --surface: #1f1e1b;
-    --surface-elevated: #252320;
-    --surface-hover: #35322d;
-    --code-bg: #141413;
+    --canvas: #0e0f12;
+    --canvas-glow: radial-gradient(125% 190px at 50% -48px, rgba(66, 133, 244, 0.2), transparent 72%);
+    --surface: #16181e;
+    --surface-elevated: #1f222b;
+    --surface-hover: #2a2e3a;
+    --code-bg: #101218;
 
-    --border: rgba(255, 255, 255, 0.075);
-    --border-strong: rgba(255, 255, 255, 0.14);
+    --border: rgba(218, 228, 255, 0.08);
+    --border-strong: rgba(218, 228, 255, 0.15);
 
-    --ink: #faf9f5;
-    --ink-secondary: #d6cfc5;
-    --ink-muted: #aca69c;
+    --ink: #eef1f8;
+    --ink-secondary: #b7bfd0;
+    --ink-muted: #828a9c;
 
-    --accent: #cc785c;
-    --accent-hover: #a9583e;
+    --accent: #3b74f2;
+    --accent-hover: #4f85ff;
     --accent-ink: #ffffff;
-    --accent-soft: rgba(204, 120, 92, 0.16);
-    --accent-soft-ink: #f1b49e;
+    --accent-soft: rgba(102, 157, 246, 0.16);
+    --accent-soft-ink: #a8c7fa;
 
     --ok: #6fd39c;
     --ok-soft: rgba(111, 211, 156, 0.13);
@@ -84,36 +86,37 @@
     --diff-add-ink: #7ee0aa;
     --diff-del-bg: rgba(242, 139, 130, 0.13);
     --diff-del-ink: #f69b93;
-    --diff-hunk-bg: rgba(204, 120, 92, 0.11);
-    --diff-hunk-ink: #f1b49e;
+    --diff-hunk-bg: rgba(138, 180, 248, 0.11);
+    --diff-hunk-ink: #a8c7fa;
 
-    --pending-glow: 0 0 0 1px rgba(204, 120, 92, 0.3), 0 14px 36px -14px rgba(204, 120, 92, 0.45);
+    --pending-glow: 0 0 0 1px rgba(90, 142, 255, 0.3), 0 14px 36px -14px rgba(36, 86, 224, 0.45);
     --shadow-card: none;
-    --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.55);
-    --focus-ring: #f1b49e;
+    --shadow-float: 0 12px 32px rgba(5, 10, 24, 0.58);
+    --focus-ring: #8ab4f8;
   }
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --canvas: #181715;
-  --surface: #1f1e1b;
-  --surface-elevated: #252320;
-  --surface-hover: #35322d;
-  --code-bg: #141413;
+  --canvas: #0e0f12;
+  --canvas-glow: radial-gradient(125% 190px at 50% -48px, rgba(66, 133, 244, 0.2), transparent 72%);
+  --surface: #16181e;
+  --surface-elevated: #1f222b;
+  --surface-hover: #2a2e3a;
+  --code-bg: #101218;
 
-  --border: rgba(255, 255, 255, 0.075);
-  --border-strong: rgba(255, 255, 255, 0.14);
+  --border: rgba(218, 228, 255, 0.08);
+  --border-strong: rgba(218, 228, 255, 0.15);
 
-  --ink: #faf9f5;
-  --ink-secondary: #d6cfc5;
-  --ink-muted: #aca69c;
+  --ink: #eef1f8;
+  --ink-secondary: #b7bfd0;
+  --ink-muted: #828a9c;
 
-  --accent: #cc785c;
-  --accent-hover: #a9583e;
+  --accent: #3b74f2;
+  --accent-hover: #4f85ff;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(204, 120, 92, 0.16);
-  --accent-soft-ink: #f1b49e;
+  --accent-soft: rgba(102, 157, 246, 0.16);
+  --accent-soft-ink: #a8c7fa;
 
   --ok: #6fd39c;
   --ok-soft: rgba(111, 211, 156, 0.13);
@@ -127,13 +130,13 @@
   --diff-add-ink: #7ee0aa;
   --diff-del-bg: rgba(242, 139, 130, 0.13);
   --diff-del-ink: #f69b93;
-  --diff-hunk-bg: rgba(204, 120, 92, 0.11);
-  --diff-hunk-ink: #f1b49e;
+  --diff-hunk-bg: rgba(138, 180, 248, 0.11);
+  --diff-hunk-ink: #a8c7fa;
 
-  --pending-glow: 0 0 0 1px rgba(204, 120, 92, 0.3), 0 14px 36px -14px rgba(204, 120, 92, 0.45);
+  --pending-glow: 0 0 0 1px rgba(90, 142, 255, 0.3), 0 14px 36px -14px rgba(36, 86, 224, 0.45);
   --shadow-card: none;
-  --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.55);
-  --focus-ring: #f1b49e;
+  --shadow-float: 0 12px 32px rgba(5, 10, 24, 0.58);
+  --focus-ring: #8ab4f8;
 }
 
 :root[data-theme="light"] {
@@ -156,6 +159,7 @@ body {
   padding: 0;
   min-height: 100%;
   background-color: var(--canvas);
+  background-image: var(--canvas-glow);
   background-repeat: no-repeat;
   background-attachment: fixed;
   color: var(--ink);
@@ -208,7 +212,7 @@ html:not([data-drawer="name"]) .naming-card,
 html:not([data-drawer]) :is(.desktop-follow,#desktop-close),
 html[data-drawer] :is(#desktop-bar-toggle-label,.desktop-collapse-chevron,#desktop-lifecycle-badge),
 html[data-drawer] .desktop-actions { display: none !important; }
-html[data-drawer] body { background:var(--canvas); }
+html[data-drawer] body { background:var(--canvas-glow),linear-gradient(125deg,var(--canvas),var(--surface-elevated)); }
 html[data-drawer="toolbar"], html[data-drawer="toolbar"] body { background: transparent; }
 html[data-drawer] :is(.desktop-bar,.naming-card) {
   margin:0; border-radius:18px; border:1px solid var(--border);
@@ -290,9 +294,8 @@ html[data-drawer] .desktop-collapse-trigger { pointer-events:none; }
 
 .brand h1 {
   margin: 0;
-  font-family: "Copernicus", "Tiempos Headline", Georgia, "Songti SC", "SimSun", serif;
-  font-size: 17px;
-  font-weight: 400;
+  font-size: 14px;
+  font-weight: 560;
   letter-spacing: -0.01em;
   line-height: 1.2;
   white-space: nowrap;
@@ -649,7 +652,7 @@ html[data-drawer] .desktop-collapse-trigger { pointer-events:none; }
   to { transform: translate(-50%, -50%) rotate(360deg); }
 }
 
-/* 审批卡片（待确认 / 执行中卡片带陶土色或高危珊瑚红旋转流光光晕） */
+/* 审批卡片（待确认 / 执行中卡片带星光钴蓝或高危珊瑚红旋转流光光晕） */
 .approval-card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -663,13 +666,13 @@ html[data-drawer] .desktop-collapse-trigger { pointer-events:none; }
   --orbit-dur: 5.6s;
   --orbit-grad: conic-gradient(
     from 0deg,
-    rgba(204, 120, 92, 0.14) 0deg,
-    rgba(204, 120, 92, 0.16) 195deg,
-    rgba(204, 120, 92, 0.56) 248deg,
-    rgba(204, 120, 92, 0.88) 286deg,
-    rgba(204, 120, 92, 0.98) 312deg,
-    rgba(204, 120, 92, 0.62) 338deg,
-    rgba(204, 120, 92, 0.14) 360deg
+    rgba(62, 118, 255, 0.14) 0deg,
+    rgba(62, 118, 255, 0.16) 195deg,
+    rgba(59, 113, 243, 0.56) 248deg,
+    rgba(104, 162, 255, 0.88) 286deg,
+    rgba(168, 208, 255, 0.98) 312deg,
+    rgba(68, 126, 255, 0.62) 338deg,
+    rgba(62, 118, 255, 0.14) 360deg
   );
   position: relative;
   isolation: isolate;
@@ -861,7 +864,7 @@ html[data-drawer] .desktop-collapse-trigger { pointer-events:none; }
 .mode-card[aria-checked="true"] {
   background: var(--accent-soft);
   border-color: color-mix(in srgb, var(--accent) 52%, transparent);
-  box-shadow: 0 0 18px -6px rgba(204, 120, 92, 0.3);
+  box-shadow: 0 0 18px -6px rgba(59, 113, 243, 0.3);
 }
 
 .mode-card[data-danger="true"][aria-checked="true"] {
@@ -1083,8 +1086,8 @@ html[data-drawer] .desktop-collapse-trigger { pointer-events:none; }
 
 /* 胶囊按钮（直接对标 Gemini 顶部 Sign in / Get App 胶囊） */
 .btn {
-  padding: 7px 14px;
-  border-radius: var(--radius-sm);
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
   border: 1px solid var(--border-strong);
   background: var(--surface-elevated);
   color: var(--ink);
@@ -1099,13 +1102,14 @@ html[data-drawer] .desktop-collapse-trigger { pointer-events:none; }
 }
 
 .btn-primary {
-  background: var(--accent);
+  background: linear-gradient(180deg, #4b80ff 0%, #3164e3 100%);
   border-color: transparent;
   color: var(--accent-ink);
   font-weight: 560;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 12px -4px rgba(51, 103, 232, 0.5);
 }
 
-.btn.btn-primary:hover:not(:disabled) { background: var(--accent); }
+.btn.btn-primary:hover:not(:disabled) { background: linear-gradient(180deg, #5a8bff 0%, #3d70f0 100%); }
 .btn.btn-primary:active:not(:disabled) {
   background: var(--accent-hover);
 }
@@ -1590,9 +1594,9 @@ html[data-drawer] .desktop-collapse-trigger { pointer-events:none; }
   z-index: 40;
   padding: 9px 14px;
   border-radius: var(--radius-md);
-  background: #252320;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: #f5f0e8;
+  background: #1b1f2a;
+  border: 1px solid rgba(218, 228, 255, 0.12);
+  color: #eef1f8;
   font-size: 12px;
   font-weight: 500;
   line-height: 1.4;
@@ -1625,14 +1629,13 @@ html[data-drawer] .desktop-collapse-trigger { pointer-events:none; }
   border-radius: var(--radius-lg);
   padding: 15px 14px;
   margin-bottom: 12px;
-  box-shadow: 0 0 22px -8px rgba(204, 120, 92, 0.22);
+  box-shadow: 0 0 22px -8px rgba(59, 113, 243, 0.22);
 }
 
 .setup-title {
   margin: 0 0 4px;
-  font-family: "Copernicus", "Tiempos Headline", Georgia, "Songti SC", "SimSun", serif;
-  font-size: 17px;
-  font-weight: 400;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--ink);
 }
 
@@ -1756,13 +1759,13 @@ html[data-drawer] .desktop-collapse-trigger { pointer-events:none; }
 
 /* 命令行审批代码块与极简分裂放行按钮 */
 .cmd-code-box {
-  background: #181715;
-  --ink: #faf9f5;
-  --ink-muted: #bcb6ad;
-  --code-accent: #e8a55a;
+  background: #101218;
+  --ink: #eef1f8;
+  --ink-muted: #8e97aa;
+  --code-accent: #9cc0ff;
   --danger: #f48c84;
-  --accent-ink: #5db8a6;
-  --accent-soft-ink: #5db8a6;
+  --accent-ink: #8ab4f8;
+  --accent-soft-ink: #8ab4f8;
   border: 1px solid var(--border);
   border-left: 2.5px solid var(--accent);
   border-radius: var(--radius-md);
@@ -1920,7 +1923,7 @@ html[data-drawer] .desktop-collapse-trigger { pointer-events:none; }
 .circle-btn[aria-pressed="true"] {
   background: var(--accent-soft);
   color: var(--accent-soft-ink);
-  border-color: rgba(204, 120, 92, 0.35);
+  border-color: rgba(59, 113, 243, 0.35);
 }
 
 .desktop-bar {
@@ -2506,7 +2509,7 @@ SOFTWARE.
 /* Keep the native hit box, focus ring and approval handlers. Only the lens stretches. */
 @media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
   .approval-card-body, .mode-card {
-    background-image: linear-gradient(145deg, #fff8eb0c, transparent 40%, #cc785c08);
+    background-image: linear-gradient(145deg, #f0f6ff0e, transparent 42%, #4b83ff0c);
     border-top-color: var(--border-strong);
   }
   :is(.btn,.split-btn-main,.split-btn-caret,.tri-opt) {
@@ -2522,9 +2525,9 @@ SOFTWARE.
     z-index: -1;
     opacity: 0;
     background:
-      radial-gradient(ellipse at 30% 0%, #fff9ee44, transparent 67%),
-      linear-gradient(145deg, #fff8eb24, transparent 38%, #592d160a 74%, #ffe2c624);
-    box-shadow: inset 0 1px 2px #fffaf060, inset 0 -1px 2px #38160026, 0 2px 5px #27100014;
+      radial-gradient(ellipse at 30% 0%, #f2f7ff44, transparent 67%),
+      linear-gradient(145deg, #edf4ff24, transparent 38%, #1020400c 74%, #c2d9ff24);
+    box-shadow: inset 0 1px 2px #f5f9ff60, inset 0 -1px 2px #0b193626, 0 2px 5px #0a162e14;
   }
   .btn-primary:not(:disabled)::before, .tri-opt[aria-checked="true"]:not(:disabled)::before {
     opacity: .64;
@@ -2543,9 +2546,21 @@ SOFTWARE.
 
 @media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
   .topbar, .save-bar {
-    background-image: linear-gradient(145deg, #fff8eb16, transparent 55%, #cc785c0c);
-    backdrop-filter: blur(18px) saturate(145%);
-    box-shadow: inset 0 1px 0 #fffaf032, 0 3px 12px #38160009;
+    background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.56), transparent 55%, rgba(75, 131, 255, 0.05));
+    backdrop-filter: blur(18px) saturate(135%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 3px 12px rgba(15, 23, 42, 0.06);
+  }
+  :root[data-theme="dark"] .topbar,
+  :root[data-theme="dark"] .save-bar {
+    background-image: linear-gradient(145deg, rgba(226, 238, 255, 0.06), transparent 55%, rgba(75, 131, 255, 0.05));
+    box-shadow: inset 0 1px 0 rgba(220, 234, 255, 0.14), 0 3px 12px rgba(5, 10, 24, 0.24);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .topbar,
+    :root:not([data-theme="light"]) .save-bar {
+      background-image: linear-gradient(145deg, rgba(226, 238, 255, 0.06), transparent 55%, rgba(75, 131, 255, 0.05));
+      box-shadow: inset 0 1px 0 rgba(220, 234, 255, 0.14), 0 3px 12px rgba(5, 10, 24, 0.24);
+    }
   }
 }
 
@@ -2558,7 +2573,7 @@ SOFTWARE.
   pointer-events: none;
   border-radius: inherit;
   z-index: -1;
-  opacity: .62;
+  opacity: .58;
 }
 .qg-optics[hidden] { display: none; }
 @media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
@@ -2566,7 +2581,7 @@ SOFTWARE.
     position: relative;
     isolation: isolate;
   }
-  .approval-card-body > .qg-optics { opacity: .42; }
-  .mode-card[aria-checked="true"] > .qg-optics { opacity: .28; }
-  .btn-primary > .qg-optics { opacity: .84; }
+  .approval-card-body > .qg-optics { opacity: .38; }
+  .mode-card[aria-checked="true"] > .qg-optics { opacity: .26; }
+  .btn-primary > .qg-optics { opacity: .82; }
 }

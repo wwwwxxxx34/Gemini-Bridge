@@ -33,7 +33,7 @@ export const ISLAND_CSS = `/* ==================================================
   clip-path: var(--gb-outline);
 }
 .gb-bar-shell[data-liquid]:has(.gb-bar[data-island="true"])::before {
-  background: #141413;
+  background: #111319;
 }
 .gb-root[data-theme="light"] .gb-bar-shell[data-liquid]::before {
   background: white;
@@ -95,11 +95,11 @@ export const ISLAND_CSS = `/* ==================================================
   animation: none;
   background: linear-gradient(
     90deg,
-    rgba(204, 120, 92, 0.24) 0%,
-    rgba(204, 120, 92, 0.68) 32%,
-    rgba(204, 120, 92, 0.84) 50%,
-    rgba(204, 120, 92, 0.68) 68%,
-    rgba(204, 120, 92, 0.24) 100%
+    rgba(66, 133, 244, 0.24) 0%,
+    rgba(104, 162, 255, 0.68) 32%,
+    rgba(168, 208, 255, 0.86) 50%,
+    rgba(104, 162, 255, 0.68) 68%,
+    rgba(66, 133, 244, 0.24) 100%
   );
 }
 .gb-bar-shell[data-glow-paused="true"][data-risk="high"] .gb-bar-orbit {
@@ -157,9 +157,9 @@ export const ISLAND_CSS = `/* ==================================================
 }
 
 @keyframes gb-live-pulse {
-  0% { box-shadow: 0 0 0 0 rgba(204, 120, 92, 0.65); }
-  70% { box-shadow: 0 0 0 5px rgba(204, 120, 92, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(204, 120, 92, 0); }
+  0% { box-shadow: 0 0 0 0 rgba(66, 133, 244, 0.65); }
+  70% { box-shadow: 0 0 0 5px rgba(66, 133, 244, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(66, 133, 244, 0); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -182,7 +182,7 @@ export const ISLAND_CSS = `/* ==================================================
   border-radius: 999px;
   background: var(--bg);
   border: 1px solid var(--border-strong);
-  box-shadow: 0 0 18px -8px rgba(204, 120, 92, 0.16), var(--shadow-bar);
+  box-shadow: 0 0 18px -8px rgba(66, 133, 244, 0.2), var(--shadow-bar);
   font-size: 11.5px;
   color: var(--ink-sec);
   white-space: nowrap;
@@ -335,20 +335,20 @@ export const ISLAND_CSS = `/* ==================================================
 
 /* 顶部灵动岛形态（首页停泊）：同节点单结构，紧凑态与展开态通过外框宽 + 内部抽屉区双向对称过渡 */
 .gb-bar[data-island="true"] {
-  --island-border: rgba(255, 255, 255, 0.26);
+  --island-border: rgba(218, 228, 255, 0.24);
   justify-content: flex-start;
-  background: #141413;
+  background: #111319;
   border-color: var(--island-border);
   padding: 5px 10px 5px 14px;
   gap: 0;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.36);
+  box-shadow: 0 2px 10px rgba(5, 10, 24, 0.4);
 }
 
 .gb-root[data-theme="light"] .gb-bar[data-island="true"] {
-  --island-border: rgba(48, 38, 28, 0.24);
+  --island-border: rgba(15, 23, 42, 0.22);
   background: #ffffff;
   border-color: var(--island-border);
-  box-shadow: 0 2px 8px rgba(48, 38, 28, 0.1);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1);
 }
 
 .gb-bar[data-island="true"] .gb-brand-pill {
@@ -388,12 +388,12 @@ export const ISLAND_CSS = `/* ==================================================
   cursor: pointer;
 }
 .gb-bar[data-island="true"][data-island-compact="true"]:hover {
-  background: #141413;
-  border-color: rgba(255, 255, 255, 0.42);
+  background: #161923;
+  border-color: rgba(218, 228, 255, 0.42);
 }
 .gb-root[data-theme="light"] .gb-bar[data-island="true"][data-island-compact="true"]:hover {
-  background: #faf9f5;
-  border-color: rgba(48, 38, 28, 0.38);
+  background: #f7f9fc;
+  border-color: rgba(15, 23, 42, 0.36);
 }
 .gb-bar[data-island="true"][data-island-compact="true"] .gb-island-extra {
   opacity: 0;

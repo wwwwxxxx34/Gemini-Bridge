@@ -26,9 +26,8 @@ export const DRAWER_CSS = `/* ==================================================
 }
 
 .gb-drawer-title {
-  font-family: "Copernicus", "Tiempos Headline", Georgia, "Songti SC", "SimSun", serif;
-  font-size: 17px;
-  font-weight: 400;
+  font-size: 14px;
+  font-weight: 580;
   letter-spacing: -0.01em;
   color: var(--ink);
   display: flex;
@@ -315,7 +314,7 @@ export const DRAWER_CSS = `/* ==================================================
 .gb-mode-card[aria-checked="true"] {
   background: var(--accent-soft);
   border-color: color-mix(in srgb, var(--accent) 52%, transparent);
-  box-shadow: 0 0 18px -6px rgba(204, 120, 92, 0.34);
+  box-shadow: 0 0 18px -6px rgba(59, 113, 243, 0.34);
 }
 .gb-mode-card[data-auto="true"][aria-checked="true"] {
   background: var(--auto-soft);

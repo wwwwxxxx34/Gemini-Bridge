@@ -391,7 +391,7 @@ const clamp = (v,a=0,b=1) => Math.min(b,Math.max(a,v));
 
 
 // One renderer per extension document, shared by both shadow roots and the panel.
-// Paint only Bridge's local warm/cool light field. Never sample the host page.
+// Paint only Bridge's local Gemini starlight light field. Never sample the host page.
 const renderers = new Set();
 const engine = { refresh: () => renderers.forEach(refresh => refresh()) };
 const targets = ".gb-bar,.gb-mode-card,.gb-toggle-pill,.gb-approval-body,.gb-btn-primary,.mode-card,.approval-card-body,.btn-primary";
@@ -399,9 +399,9 @@ const targets = ".gb-bar,.gb-mode-card,.gb-toggle-pill,.gb-approval-body,.gb-btn
 function lightField(ctx, bounds, dark, primary) {
   const {left:x, top:y, width:w, height:h} = bounds;
   const gradient = ctx.createLinearGradient(x,y,x+w,y+h);
-  const colors = primary ? ["#a9492f","#db7952","#ae4829","#c56143"]
-    : dark ? ["#573e35","#25262d","#493932","#1e3134"]
-    : ["#ffd1af","#fffbf5","#f7d7c6","#bcdad8"];
+  const colors = primary ? ["#2557d6","#4c86ff","#3b74f2","#285bd8"]
+    : dark ? ["#1c2436","#13161e","#20283c","#121722"]
+    : ["#eef4ff","#ffffff","#f5f8ff","#e4edff"];
   colors.forEach((color,i) => gradient.addColorStop(i/3,color));
   ctx.fillStyle = gradient;
   ctx.fillRect(x,y,w,h);
@@ -409,7 +409,7 @@ function lightField(ctx, bounds, dark, primary) {
   ctx.rotate(-.54);
   const band = ctx.createLinearGradient(-28,0,28,0);
   band.addColorStop(0,"#ffffff00");
-  band.addColorStop(.6,dark || primary ? "#fff3db27" : "#ffffffbb");
+  band.addColorStop(.6,primary ? "#ffffff42" : dark ? "#e4f0ff36" : "#ffffffd8");
   band.addColorStop(1,"#ffffff00");
   ctx.fillStyle = band;
   ctx.fillRect(-28,-w-h,56,2*(w+h));
