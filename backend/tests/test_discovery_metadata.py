@@ -10,10 +10,25 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from mcp.shared.memory import create_connected_server_and_client_session
 
 from gemini_bridge.service import SERVER_INSTRUCTIONS, build_app, server_instructions
-from gemini_bridge.permission_engine import ProtectedMCP
+from gemini_bridge.permission_engine import ProtectedMCP, _compact_schema
 
 
 class DiscoveryMetadataTests(unittest.TestCase):
+    def test_compact_schema_preserves_custom_labels_and_validation(self):
+        schema = {"title": "demoArguments", "required": ["title"], "properties": {
+            "title": {"title": "Title", "type": "string", "minLength": 1},
+            "limit": {"title": "Maximum rows", "default": 10},
+            "enabled": False,
+        }}
+        before = json.dumps(schema)
+        result = _compact_schema(schema, "demoArguments")
+        self.assertEqual(json.dumps(schema), before)
+        self.assertEqual(result, {"required": ["title"], "properties": {
+            "title": {"type": "string", "minLength": 1},
+            "limit": {"title": "Maximum rows", "default": 10},
+            "enabled": False,
+        }})
+
     def test_server_instructions_and_tool_descriptions(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
@@ -64,6 +79,12 @@ class DiscoveryMetadataTests(unittest.TestCase):
                     return {tool.name: tool for tool in (await session.list_tools()).tools}
 
             tools = asyncio.run(verify_protocol())
+            for tool in tools.values():
+                self.assertNotEqual(tool.inputSchema.get("title"), tool.name + "Arguments")
+                self.assertIn("session_id", tool.inputSchema["properties"])
+                if tool.outputSchema:
+                    properties = tool.outputSchema["anyOf"][0]["properties"]
+                    self.assertEqual(properties["_progress_hint"]["type"], "string")
             self.assertEqual("window_screenshot" in tools, sys.platform == "win32")
             self.assertEqual("list_windows" in tools, sys.platform == "win32")
             expected_keywords = {

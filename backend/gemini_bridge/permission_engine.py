@@ -52,6 +52,19 @@ def resolve_approval_wait_seconds(explicit: float | None = None) -> float:
     return max(0.0, min(value, _MAX_APPROVAL_WAIT_SECONDS))
 
 
+def _compact_schema(schema, *generated_titles):
+    """Trim generated labels on the wire without mutating SDK validation schemas."""
+    result = dict(schema)
+    if result.get("title") in generated_titles:
+        result.pop("title")
+    if "properties" in schema:
+        properties = result["properties"] = dict(schema["properties"])
+        for name, field in properties.items():
+            if isinstance(field, dict) and field.get("title") == name.replace("_", " ").title():
+                properties[name] = {k: v for k, v in field.items() if k != "title"}
+    return result
+
+
 class ProtectedMCP(FastMCP):
     async def list_tools(self):
         tools = await super().list_tools()
@@ -65,20 +78,20 @@ class ProtectedMCP(FastMCP):
             },
         }
         messages = {"type": "array", "items": {"type": "object", "properties": {
-            "from": {"type": "string", "description": "留言来源署名，如 owner 或本机脚本名称。"},
+            "from": {"type": "string", "description": "来源：owner 或本机脚本名"},
         }}}
-        progress_hint = {"type": "string", "description": "Optional reminder to call report_progress in parallel during multi-step work."}
+        progress_hint = {"type": "string", "description": "多步任务可并行调用 report_progress"}
         interrupted = {
             "type": "object", "required": ["interrupted_by_owner", "_owner_messages"],
             "properties": {"interrupted_by_owner": {"const": True}, "_owner_messages": messages},
         }
         for tool in tools:
-            tool.inputSchema = {**tool.inputSchema, "properties": {
-                **tool.inputSchema.get("properties", {}),
-                "session_id": {"type": "string", "description": "本聊天的会话编号（当用户消息中包含「会话编号：...」时原样填入）。"},
-            }}
+            tool.inputSchema = _compact_schema(tool.inputSchema, tool.name + "Arguments")
+            tool.inputSchema.setdefault("properties", {})["session_id"] = {
+                "type": "string", "description": "原样填入本聊天提供的会话编号",
+            }
             if tool.outputSchema:
-                original = dict(tool.outputSchema)
+                original = _compact_schema(tool.outputSchema, tool.name + "Output", tool.name + "DictOutput")
                 definitions = original.pop("$defs", None)
                 original["properties"] = {
                     **original.get("properties", {}),
