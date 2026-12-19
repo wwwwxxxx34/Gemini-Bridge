@@ -7,37 +7,13 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { browserFiles as RUNTIME_FILES } from "./runtime_assets.mjs";
 import { fileURLToPath } from "node:url";
 
 const EXT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.dirname(EXT_DIR);
 const SRC_DIR = path.join(EXT_DIR, "src");
 const DIST_DIR = path.join(ROOT_DIR, "dist");
-
-// 正式扩展包仅打包运行时文件，排除本地预览页与演示假数据
-const RUNTIME_FILES = [
-  "api.js",
-  "background.js",
-  "bridge_overlay.js",
-  "turn_progress.js",
-  "island_motion.js",
-  "qyin_glass.js",
-  "client.js",
-  "consent_detector.js",
-  "content_boot.js",
-  "i18n.js",
-  "locales/en.js",
-  "locales/zh-CN.js",
-  "index.html",
-  "panel.js",
-  "renderers.js",
-  "style.css",
-  "icons/icon.svg",
-  "icons/icon-16.png",
-  "icons/icon-32.png",
-  "icons/icon-48.png",
-  "icons/icon-128.png",
-];
 
 const TARGETS = [
   { name: "firefox", manifest: "manifest.firefox.json" },

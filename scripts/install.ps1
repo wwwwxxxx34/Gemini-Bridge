@@ -88,7 +88,56 @@ if ($Desktop) {
     $uiDest = Join-Path $pkgRoot 'ui_assets'
     New-Item -ItemType Directory -Force (Join-Path $uiDest 'icons') | Out-Null
     New-Item -ItemType Directory -Force (Join-Path $uiDest 'locales') | Out-Null
-    foreach ($rel in @('desktop_drawer.js', 'bridge_overlay.js', 'turn_progress.js', 'consent_detector.js', 'island_motion.js', 'qyin_glass.js', 'api.js','client.js','i18n.js','index.html','panel.js','renderers.js','style.css','locales\en.js','locales\zh-CN.js','icons\icon.svg','icons\icon.ico','icons\icon-16.png','icons\icon-32.png','icons\icon-48.png','icons\icon-128.png','icons\icon-256.png')) {
+    foreach ($rel in @(
+        # BEGIN generated desktop assets
+        'bridge_overlay.js',
+        'turn_progress.js',
+        'island_motion.js',
+        'qyin_glass.js',
+        'consent_detector.js',
+        'i18n.js',
+        'locales\en.js',
+        'locales\zh-CN.js',
+        'renderers.js',
+        'overlay_approvals.js',
+        'overlay_bar.js',
+        'overlay_connectors.js',
+        'overlay_consent.js',
+        'overlay_controls.js',
+        'overlay_drawer.js',
+        'overlay_files.js',
+        'overlay_icons.js',
+        'overlay_metadata.js',
+        'overlay_page.js',
+        'overlay_actions.js',
+        'overlay_helpers.js',
+        'overlay_progress.js',
+        'overlay_shuttle.js',
+        'overlay_updates.js',
+        'overlay_web_cards.js',
+        'overlay_workspace.js',
+        'overlay_styles.js',
+        'overlay_page_styles.js',
+        'overlay_css_base.js',
+        'overlay_css_approval.js',
+        'overlay_css_drawer.js',
+        'overlay_css_island.js',
+        'overlay_css_extras.js',
+        'api.js',
+        'client.js',
+        'index.html',
+        'panel.js',
+        'style.css',
+        'icons\icon.svg',
+        'icons\icon-48.png',
+        'icons\icon-16.png',
+        'icons\icon-32.png',
+        'icons\icon-128.png',
+        'desktop_drawer.js',
+        'icons\icon.ico',
+        'icons\icon-256.png'
+        # END generated assets
+    )) {
         $src = Join-Path (Join-Path $repo 'extension\src') $rel
         if (Test-Path $src) {
             Copy-Item $src (Join-Path $uiDest $rel) -Force

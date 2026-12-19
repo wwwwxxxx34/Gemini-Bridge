@@ -113,6 +113,7 @@ def main():
         )
         commands.append(([sys.executable, "-m", "unittest", "discover", "-s", "plugins/web/tests", "-v"], web_env))
     commands.extend([
+        (["node", "extension/sync_assets.mjs", "--check"], env),
         (["node", "extension/test_frontend.mjs"], env),
         (["node", "extension/build.mjs"], env),
     ])

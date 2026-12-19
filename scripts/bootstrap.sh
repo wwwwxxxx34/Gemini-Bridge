@@ -222,10 +222,53 @@ assemble_chromium_extension_from_source() {
     rm -rf -- "$dest_dir"
     mkdir -p -- "$dest_dir/icons" "$dest_dir/locales"
     local files=(
-        api.js background.js bridge_overlay.js turn_progress.js island_motion.js qyin_glass.js client.js consent_detector.js
-        content_boot.js i18n.js locales/en.js locales/zh-CN.js index.html
-        panel.js renderers.js style.css
-        icons/icon.svg icons/icon-16.png icons/icon-32.png icons/icon-48.png icons/icon-128.png
+        # BEGIN generated browser assets
+        bridge_overlay.js
+        turn_progress.js
+        island_motion.js
+        qyin_glass.js
+        consent_detector.js
+        i18n.js
+        locales/en.js
+        locales/zh-CN.js
+        renderers.js
+        overlay_approvals.js
+        overlay_bar.js
+        overlay_connectors.js
+        overlay_consent.js
+        overlay_controls.js
+        overlay_drawer.js
+        overlay_files.js
+        overlay_icons.js
+        overlay_metadata.js
+        overlay_page.js
+        overlay_actions.js
+        overlay_helpers.js
+        overlay_progress.js
+        overlay_shuttle.js
+        overlay_updates.js
+        overlay_web_cards.js
+        overlay_workspace.js
+        overlay_styles.js
+        overlay_page_styles.js
+        overlay_css_base.js
+        overlay_css_approval.js
+        overlay_css_drawer.js
+        overlay_css_island.js
+        overlay_css_extras.js
+        api.js
+        client.js
+        index.html
+        panel.js
+        style.css
+        icons/icon.svg
+        icons/icon-48.png
+        icons/icon-16.png
+        icons/icon-32.png
+        icons/icon-128.png
+        background.js
+        content_boot.js
+        # END generated assets
     )
     local rel
     for rel in "${files[@]}"; do
