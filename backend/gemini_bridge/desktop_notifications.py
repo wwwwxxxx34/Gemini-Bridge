@@ -30,7 +30,7 @@ def _label(value):
     return " ".join(clean.split())
 
 
-def requests(links, approvals, item, activity, zh, names=None, sessions=None, url_change=None, recovered=None,
+def requests(links, approvals, item, activity, zh, names=None, *, url_change=None, recovered=None,
              suggest_tailscale=False):
     result = []
     if suggest_tailscale:
@@ -94,17 +94,6 @@ def requests(links, approvals, item, activity, zh, names=None, sessions=None, ur
                 ),
                 "查看此请求" if zh else "Review this request",
                 "approval:" + (item["id"] if item else ""),
-            )
-        )
-    for number, connection in (sessions or {}).items():
-        result.append(
-            Notice(
-                "session",
-                frozenset((str(number),)),
-                f"编号 {number} 第一次连接！" if zh else f"First request from chat #{number}",
-                "要给它起个名字吗？ · " + _label(connection) if zh else "Name this chat? · " + _label(connection),
-                "起名或跳过" if zh else "Choose a name or skip",
-                f"session:{number}",
             )
         )
     if names:

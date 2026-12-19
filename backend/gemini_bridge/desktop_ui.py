@@ -1528,7 +1528,7 @@ def run_desktop_companion(
         from .desktop_island import DesktopIsland
         from .desktop_toolbar import ToolbarHost
         from .island_activity import IslandActivity
-        from .control_store import pending_connection_names, pending_session_names
+        from .control_store import pending_connection_names
         from .desktop_notifications import NotificationStack, requests
         drawer = api._drawer = DrawerHost(open_requested)
         activity = IslandActivity(directory)
@@ -1581,7 +1581,6 @@ def run_desktop_companion(
             taskbar.notifications.snapshot = requests(
                 links, pending if online else set(), item, taskbar.activity, lang == "zh-CN",
                 pending_connection_names(directory, runtime.get("origin")) if online else {},
-                pending_session_names(directory, runtime.get("origin")) if online else {},
                 url_change=service.get("urlChange") if online else None,
                 recovered=service.get("recovered") if online else None,
                 suggest_tailscale=service.get("suggestTailscale", False),

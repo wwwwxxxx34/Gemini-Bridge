@@ -59,15 +59,10 @@ class NoticesTest(unittest.TestCase):
         self.assertEqual(second.tab, "name:another-id")
         self.assertIn("skip", second.action)
 
-    def test_session_prompt_uses_public_number_and_advances_on_dismiss(self):
-        stack = NotificationStack(Mock())
-        stack.snapshot = requests(set(), set(), None, None, True, sessions={21: "Work", 22: "Work"})
-        first, = stack.visible()
-        self.assertEqual(first.tab, "session:21")
-        self.assertIn("编号 21 第一次连接", first.title)
-        stack.dismiss(first)
-        second, = stack.visible()
-        self.assertEqual(second.tab, "session:22")
+    def test_chat_activity_alone_does_not_prompt_for_a_name(self):
+        for number in (21, 22):
+            activity = {"status": "running", "sessionNumber": number}
+            self.assertFalse(requests(set(), set(), None, activity, True))
 
     def test_only_selected_approval_is_attributed(self):
         item = {"id": "one", "source": "家里\u202e电脑", "command": "private"}
