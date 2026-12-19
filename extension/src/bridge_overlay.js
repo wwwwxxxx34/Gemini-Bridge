@@ -7210,7 +7210,7 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
     form.error = "";
     renderTop();
     try {
-      const cid = state.selectedConnectionId;
+      const pairedIds = new Set(state.dashboard.connections.map(c => c.id));
       const previousIds = new Set(state.dashboard.projects.map(p => p.id));
       const added = await transport.addWorkspace(rawPath, rawName, makeDefault);
       if (destroyed) return;
@@ -7223,17 +7223,23 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
       if (destroyed) return;
       const dash = state.dashboard;
       const project = dash?.projects?.find(p => p.id === nextId);
-      if (project && !previousIds.has(nextId) && cid && dash.enforcement === "active" &&
-          !project.driveRoot && !project.driveRootDisabled &&
-          !dash.policies.some(row => row.projectId === nextId && row.policy.connectionId === cid)) {
-        // Revision zero prevents overwriting a concurrent edit.
-        const policy = buildPresetPolicy("approve", cid, project, dash.plugins, supportsCommandPolicy(dash));
-        try {
-          await transport.saveProjectPolicy(nextId, policy, 0);
-          await refreshAll(true, false);
-        } catch (error) {
-          await refreshAll(true, false);
-          showToast((getLang() === "en" ? "Workspace added. Check permissions: " : "工作区已添加，请检查权限：") + error.message, "error");
+      if (project && !previousIds.has(nextId) && dash.enforcement === "active" &&
+          !project.driveRoot && !project.driveRootDisabled) {
+        const saved = new Set(dash.policies.filter(row => row.projectId === nextId).map(row => row.policy.connectionId));
+        const targets = dash.connections.filter(c => pairedIds.has(c.id) && !saved.has(c.id));
+        const failures = [];
+        for (const { id, label } of targets) {
+          const policy = buildPresetPolicy("approve", id, project, dash.plugins, supportsCommandPolicy(dash));
+          try {
+            // Revision zero protects a policy saved concurrently by another tab.
+            await transport.saveProjectPolicy(nextId, policy, 0);
+          } catch (error) {
+            failures.push((label || id.slice(-8)) + ": " + error.message);
+          }
+        }
+        if (targets.length) await refreshAll(true, false);
+        if (failures.length) {
+          showToast((getLang() === "en" ? "Workspace added. Check permissions: " : "工作区已添加，请检查权限：") + failures.join(" / "), "error");
           return;
         }
       }
@@ -9371,8 +9377,8 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
       defLabel,
       state.selectedConnectionId && state.dashboard?.enforcement === "active"
         ? el("small", { text: getLang() === "en"
-          ? "New non-drive workspaces allow this connection to read, write and run commands. Commands can delete files or push code. Other tools ask."
-          : "新增普通工作区默认允许当前连接读取、写入和执行命令，其他工具询问。命令可删除文件或推送代码。" })
+          ? "New non-drive workspaces allow all currently paired connections to read, write and run commands. Commands can delete files or push code. Other tools ask."
+          : "新增普通工作区默认允许所有已配对连接读取、写入和执行命令，其他工具询问。命令可删除文件或推送代码。" })
         : null
     );
 

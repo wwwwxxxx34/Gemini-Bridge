@@ -1575,7 +1575,7 @@ function makeDoc(...cards) {
   let projects = [];
   let dashCalls = 0;
   let savePolicyCalls = 0;
-  let initialPolicy;
+  const initialized = [];
   let workspaceAddEnabled = true;
   let workspacePickEnabled = true;
   let workspaceRemoveEnabled = true;
@@ -1600,8 +1600,10 @@ function makeDoc(...cards) {
         },
         projects: projects.map((p) => ({ ...p })),
         plugins: [],
-        connections: [{ id: "conn_ws", label: "Gemini · ws" }],
-        policies: projects.filter(p => p.id !== "video-kit" || initialPolicy).map((p) => ({
+        connections: [{ id: "conn_ws", label: "Gemini · ws" },
+          ...(projects.length ? [{ id: "second", label: "Second" }] : []),
+          ...(projects.length > 1 ? [{ id: "late", label: "Late" }] : [])],
+        policies: projects.filter(p => p.id !== "video-kit" || initialized.length).map((p) => ({
           projectId: p.id,
           revision: 1,
           policy: {
@@ -1625,7 +1627,7 @@ function makeDoc(...cards) {
     listApprovals: async () => ({ items: [] }),
     listActivity: async () => ({ items: [], nextCursor: null }),
     saveProjectPolicy: async (id, policy, revision) => {
-      initialPolicy = { id, policy, revision };
+      initialized.push({ id, policy, revision });
       savePolicyCalls += 1;
       return { revision: 2 };
     },
@@ -1754,7 +1756,7 @@ function makeDoc(...cards) {
   assert.deepEqual(addCalls[1], { path: "/workspace/demo-app", name: "demo-app", makeDefault: true });
   assert.ok(dashCalls > dashBeforeAdd, "添加成功后必须重拉 dashboard");
   assert.equal(top0._shadow.querySelector(".gb-ws-box"), null, "添加成功后应关闭内嵌表单");
-  assert.equal(savePolicyCalls, 0, "添加工作区绝不自动授予任何新权限");
+  assert.equal(savePolicyCalls, 0, "已有策略不应重置，新出现的连接不能追溯授权");
 
   // 7B. 1 个工作区（demo-app）：顶栏项目名必须是可点击下拉按钮，点开后可见「＋ 添加工作区」并成功添加第 2 个工作区
   const trigger1 = top0._shadow.querySelector(".gb-proj-trigger");
@@ -1824,11 +1826,14 @@ function makeDoc(...cards) {
   emitEl(wsForm2b, "submit");
   await new Promise((r) => setTimeout(r, 30));
   assert.equal(projects.find((p) => p.id === "video-kit")?.isDefault, true, "同目录重复添加且 makeDefault:true 应设为默认工作区");
-  assert.equal(savePolicyCalls, 1, "只初始化没有策略的新工作区，切换默认工作区不重置权限");
-  assert.equal(initialPolicy.id, "video-kit");
-  assert.equal(initialPolicy.revision, 0);
-  assert.deepEqual(initialPolicy.policy, {connectionId: "conn_ws", read: "allow", write: "allow",
-    command: "allow", commandAllowPrefixes: [], delete: "ask", push: "ask", power: "ask", tasks: {}, plugins: {}});
+  assert.equal(savePolicyCalls, 2, "重复添加或切换默认工作区不重置权限");
+  assert.deepEqual(initialized.map(row => row.policy.connectionId), ["conn_ws", "second"]);
+  for (const { id, policy, revision } of initialized) {
+    assert.equal(id, "video-kit");
+    assert.equal(revision, 0);
+    assert.deepEqual(policy, {connectionId: policy.connectionId, read: "allow", write: "allow",
+      command: "allow", commandAllowPrefixes: [], delete: "ask", push: "ask", power: "ask", tasks: {}, plugins: {}});
+  }
 
   // 7C-2. 工作区目录浏览按钮（Native Host 选文件夹回填 + 取消保留原值 + 无能力时隐藏）
   top0._shadow.querySelector(".gb-proj-trigger").click();
