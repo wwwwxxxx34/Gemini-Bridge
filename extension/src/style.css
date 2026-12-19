@@ -2478,3 +2478,73 @@ html[data-drawer] .desktop-collapse-trigger { pointer-events:none; }
   padding: 2px 8px;
   font-size: 11.5px;
 }
+
+/*! Qyin Liquid Glass 2.0.0 · adapted from assets/web/glass.css
+MIT License
+
+Copyright (c) 2026 Qyin24
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+
+/* Keep the native hit box, focus ring and approval handlers. Only the lens stretches. */
+@media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
+  .approval-card-body, .mode-card {
+    background-image: linear-gradient(145deg, #fff8eb0c, transparent 40%, #cc785c08);
+    border-top-color: var(--border-strong);
+  }
+  :is(.btn,.split-btn-main,.split-btn-caret,.tri-opt) {
+    position: relative;
+    isolation: isolate;
+  }
+  :is(.btn,.split-btn-main,.split-btn-caret,.tri-opt):not(:disabled)::before {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    z-index: -1;
+    opacity: 0;
+    background:
+      radial-gradient(ellipse at 30% 0%, #fff9ee44, transparent 67%),
+      linear-gradient(145deg, #fff8eb24, transparent 38%, #592d160a 74%, #ffe2c624);
+    box-shadow: inset 0 1px 2px #fffaf060, inset 0 -1px 2px #38160026, 0 2px 5px #27100014;
+  }
+  .btn-primary:not(:disabled)::before, .tri-opt[aria-checked="true"]:not(:disabled)::before {
+    opacity: .64;
+  }
+  :is(.btn,.split-btn-main,.split-btn-caret,.tri-opt):not(:disabled):active::before { opacity: 1; }
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.btn,.split-btn-main,.split-btn-caret,.tri-opt):not(:disabled)::before {
+      transition: opacity 180ms ease, scale 340ms cubic-bezier(.2,1.6,.35,1);
+    }
+    :is(.btn,.split-btn-main,.split-btn-caret,.tri-opt):not(:disabled):active::before {
+      scale: 1.045 .92;
+      transition-duration: 75ms;
+    }
+  }
+}
+
+@media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
+  .topbar, .save-bar {
+    background-image: linear-gradient(145deg, #fff8eb16, transparent 55%, #cc785c0c);
+    backdrop-filter: blur(18px) saturate(145%);
+    box-shadow: inset 0 1px 0 #fffaf032, 0 3px 12px #38160009;
+  }
+}

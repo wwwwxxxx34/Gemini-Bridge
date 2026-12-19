@@ -1495,7 +1495,7 @@ button:disabled { cursor: not-allowed; opacity: 0.42; }
 }
 .gb-toggle-pill[aria-checked="true"]::after {
   transform: translateX(18px);
-  background: #ffffff;
+  background-color: #ffffff;
 }
 
 /* 统一风险勾选确认盒（精致暗黑自定义复选框 + 均匀柔红光晕，未勾选不可点确认） */
@@ -3482,15 +3482,113 @@ button:disabled { cursor: not-allowed; opacity: 0.42; }
 .gb-connection-form input { flex:1; min-width:0; }
 .gb-connection-form small:not(:empty) { width:100%; color:var(--danger); }
 .gb-source { font-size:12px; font-weight:600; overflow-wrap:anywhere; unicode-bidi:plaintext; }
-@media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
-  @supports (backdrop-filter: blur(1px)) {
-    .gb-root :is(.gb-toast,.gb-bar-shell:not([data-liquid]) .gb-bar) {
-      background:linear-gradient(135deg,#ffffff14,transparent 65%),color-mix(in srgb,var(--bg) 79%,transparent);
-      backdrop-filter:blur(24px) saturate(165%);
-      box-shadow:inset 0 1px #ffffff35,0 10px 32px #1414131a,0 2px 5px #1414130a;
+/*! Qyin Liquid Glass 2.0.0 · adapted from assets/web/glass.css
+MIT License
+
+Copyright (c) 2026 Qyin24
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+
+/* Keep the native hit box, focus ring and approval handlers. Only the lens stretches. */
+@media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
+  .gb-drawer, .gb-approval-body {
+    background-image: linear-gradient(145deg, #fff8eb0c, transparent 40%, #cc785c08);
+    box-shadow: inset 0 1px 0 #fff9ed33, inset 0 -1px 0 #30190812;
+  }
+  .gb-drawer {
+    box-shadow: inset 0 1px 0 #fff9ed33, var(--shadow);
+  }
+  :is(.gb-btn-primary,.gb-btn-tonal,.gb-btn-danger,.gb-btn-danger-solid,.gb-bar-btn,.gb-split-main,.gb-split-caret,.gb-tri-btn) {
+    position: relative;
+    isolation: isolate;
+  }
+  :is(.gb-btn-primary,.gb-btn-tonal,.gb-btn-danger,.gb-btn-danger-solid,.gb-bar-btn,.gb-split-main,.gb-split-caret,.gb-tri-btn):not(:disabled)::before {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    z-index: -1;
+    opacity: 0;
+    background:
+      radial-gradient(ellipse at 30% 0%, #fff9ee44, transparent 67%),
+      linear-gradient(145deg, #fff8eb24, transparent 38%, #592d160a 74%, #ffe2c624);
+    box-shadow: inset 0 1px 2px #fffaf060, inset 0 -1px 2px #38160026, 0 2px 5px #27100014;
+  }
+  .gb-btn-primary:not(:disabled)::before, .gb-tri-btn[aria-checked="true"]:not(:disabled)::before {
+    opacity: .64;
+  }
+  :is(.gb-btn-primary,.gb-btn-tonal,.gb-btn-danger,.gb-btn-danger-solid,.gb-bar-btn,.gb-split-main,.gb-split-caret,.gb-tri-btn):not(:disabled):active::before { opacity: 1; }
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.gb-btn-primary,.gb-btn-tonal,.gb-btn-danger,.gb-btn-danger-solid,.gb-bar-btn,.gb-split-main,.gb-split-caret,.gb-tri-btn):not(:disabled)::before {
+      transition: opacity 180ms ease, scale 340ms cubic-bezier(.2,1.6,.35,1);
+    }
+    :is(.gb-btn-primary,.gb-btn-tonal,.gb-btn-danger,.gb-btn-danger-solid,.gb-bar-btn,.gb-split-main,.gb-split-caret,.gb-tri-btn):not(:disabled):active::before {
+      scale: 1.045 .92;
+      transition-duration: 75ms;
     }
   }
 }
+
+/* Strong rim only on the stationary island. Flight owns its own clipped outline. */
+@media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
+  @supports (mask-composite: exclude) or (-webkit-mask-composite: xor) {
+    .gb-root .gb-bar-shell:not([data-liquid]) .gb-bar::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1.25px;
+      pointer-events: none;
+      background: linear-gradient(145deg, white 5%, #fff2dc55 32%, #45250635 54%, #ffceac66 71%, white 95%);
+      opacity: .76;
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+    }
+  }
+  @supports (backdrop-filter: blur(1px)) {
+    .gb-root .gb-bar-shell:not([data-liquid]) .gb-bar, .gb-root .gb-toast {
+      background:
+        radial-gradient(ellipse at 24% 0%, #fff6e728, transparent 60%),
+        linear-gradient(145deg, #fff7e815, transparent 45%, #cc785c13),
+        color-mix(in srgb, var(--bg) 82%, transparent);
+      backdrop-filter: blur(18px) saturate(145%);
+    }
+  }
+  .gb-toggle-pill::after {
+    background-image: linear-gradient(145deg, #fff9eb75, transparent 65%, #57280a22);
+    box-shadow: inset 0 1px 1px #ffffff88, 0 2px 4px #24120044;
+  }
+  .gb-toggle-pill[aria-checked="true"]::after { background-color: #fffaf1; }
+  @media (prefers-reduced-motion: no-preference) {
+    .gb-toggle-pill::after {
+      transition: transform 260ms cubic-bezier(.2,1.35,.35,1), scale 240ms ease, background-color 160ms;
+    }
+    .gb-toggle-pill:active:not(:disabled)::after { scale: 1.2 .94; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gb-toggle-pill::after { transition: none; }
+}
+
 `;
 
 export function connectionNameForm(connection, tr, save, done, prompt = false) {
