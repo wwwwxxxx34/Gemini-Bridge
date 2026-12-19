@@ -812,6 +812,27 @@ export const DRAWER_CSS = `/* ==================================================
   border-radius: 13px;
   padding: 11px 13px;
 }
+.gb-drawer-body > .gb-box:not(:first-child) {
+  margin-top: 10px;
+}
+.gb-box > .gb-switch-row {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.gb-box > .gb-switch-detail {
+  margin: 6px 0 0;
+}
+.gb-box-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
 .gb-box-danger { border-color: color-mix(in srgb, var(--danger) 30%, var(--border)); }
 
 .gb-box-title {

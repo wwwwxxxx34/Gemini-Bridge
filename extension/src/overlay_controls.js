@@ -489,7 +489,7 @@ export function createControls({
       return box;
     }
     const button = el("button", {
-      type: "button", class: "gb-btn-ghost", "data-action": "desktop-auth",
+      type: "button", class: "gb-btn-tonal", "data-action": "desktop-auth",
       text: tr(enabled ? "desktop.useOAuth" : "desktop.useSecret"),
     });
     button.addEventListener("click", async (event) => {
@@ -511,14 +511,17 @@ export function createControls({
       }
       renderTop();
     });
+    const actions = el("div", { class: "gb-box-actions" });
     if (state.confirmDesktopAuth === !enabled) {
       box.append(el("div", { class: "gb-setup-intro", text: tr("desktop.authWarning") }));
+      button.className = "gb-btn-primary";
       button.textContent = tr("overlay.save");
-      const cancel = el("button", { type: "button", class: "gb-btn-ghost", text: tr("approval.cancel") });
+      const cancel = el("button", { type: "button", class: "gb-btn-tonal", text: tr("approval.cancel") });
       cancel.addEventListener("click", () => { state.confirmDesktopAuth = null; renderTop(); });
-      box.append(cancel);
+      actions.append(cancel);
     }
-    box.append(button);
+    actions.append(button);
+    box.append(actions);
     return box;
   }
 

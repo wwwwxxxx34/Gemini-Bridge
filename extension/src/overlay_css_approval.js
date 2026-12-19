@@ -371,7 +371,7 @@ export const APPROVAL_CSS = `/* ================================================
   color: var(--ink);
   font-weight: 520;
 }
-.gb-btn-tonal:hover:not(:disabled) { background: var(--bg-hover); border-color: rgba(255, 255, 255, 0.22); }
+.gb-btn-tonal:hover:not(:disabled) { background: var(--bg-hover); border-color: var(--border-strong); }
 
 /* 极简分裂放行按钮：左半直接放行，右半小箭头切换「允许同类」↔「允许所有命令」 */
 .gb-split-wrap {

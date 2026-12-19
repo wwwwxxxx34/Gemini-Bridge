@@ -789,6 +789,11 @@ SOFTWARE.
     border-color: rgba(15,23,42,0.10);
     box-shadow: inset 0 1px 1px rgba(255,255,255,0.84), inset 0 -1px 2px rgba(15,23,42,0.05), 0 4px 12px rgba(15,23,42,0.05);
   }
+  .gb-root .gb-box > .gb-switch-row {
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
   .gb-drawer {
     background-image:
       radial-gradient(ellipse at 12% 14%,rgba(104,162,255,0.11),transparent 52%),
