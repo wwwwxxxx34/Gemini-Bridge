@@ -39,7 +39,9 @@ def git_exclusions(checkout):
     return [":(exclude,literal)" + root.relative_to(checkout).as_posix()
             for root in excluded_roots.get() if root.is_relative_to(checkout)]
 
-READ_SIZE = 16 * 1024
+PREVIEW_BYTES = 16 * 1024
+SMALL_TEXT_BYTES = 32 * 1024
+CONTINUATION_BYTES = 64 * 1024
 MAX_READ_BYTES = 1024 * 1024
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024
@@ -267,17 +269,25 @@ def add_file_tools(
     def read_file(
         path: str,
         offset: Annotated[int, Field(ge=0)] = 0,
-        max_bytes: Annotated[int, Field(ge=1, le=MAX_READ_BYTES)] = READ_SIZE,
+        max_bytes: Annotated[int, Field(ge=1, le=MAX_READ_BYTES)] | None = None,
         encoding: Literal["utf8", "base64"] = "utf8",
     ) -> dict:
-        """Read a local file on the user's machine by byte range (读取本机文件/本地代码，默认 16 KiB，最高 1 MiB；优先于云端沙箱). Continue at next_offset. For whole files in a sandbox, use create_download_url or create_download_urls."""
+        """Read a local file (读取本机文件/本地代码). UTF-8 up to 32 KiB fits one call; larger files preview 16 KiB, then 64 KiB per next_offset. Base64 defaults to 16 KiB. For full reads set max_bytes=65536 (max 1 MiB) and follow next_offset. For sandbox copies use create_download_url or create_download_urls."""
         p = get_path(path)
         if not stat.S_ISREG(p.stat().st_mode):
             raise ValueError("Only regular files may be read.")
         fd = open_read(p)
         with os.fdopen(fd, "rb") as file:
-            if not stat.S_ISREG(os.fstat(file.fileno()).st_mode):
+            info = os.fstat(file.fileno())
+            if not stat.S_ISREG(info.st_mode):
                 raise ValueError("Only regular files may be read.")
+            if max_bytes is None:
+                if encoding == "base64":
+                    max_bytes = PREVIEW_BYTES
+                elif offset:
+                    max_bytes = CONTINUATION_BYTES
+                else:
+                    max_bytes = SMALL_TEXT_BYTES if info.st_size <= SMALL_TEXT_BYTES else PREVIEW_BYTES
             file.seek(offset)
             data = file.read(max_bytes + 1)
         more = len(data) > max_bytes
