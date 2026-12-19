@@ -15,6 +15,7 @@ import {
   getDashboard,
   listActivity,
   listApprovals,
+  configureGroup,
   saveProjectPolicy,
   sendDesktopNotification,
   setDriveRoots,
@@ -317,6 +318,8 @@ async function handleOperation(message, sender) {
       return addWorkspace(message.path, message.name, message.makeDefault);
     case "projects.remove":
       return removeWorkspace(message.projectId);
+    case "policy.group":
+      return configureGroup(message.members, message.projects, message.revision);
     case "policy.save":
       return saveProjectPolicy(message.projectId, message.policy, message.revision);
     case "approvals.list":

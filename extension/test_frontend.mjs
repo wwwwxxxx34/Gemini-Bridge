@@ -5512,11 +5512,12 @@ function makeDoc(...cards) {
     let driveAllowed = false;
     let locked = false;
     const setCalls = [];
+    const groupCalls = [];
     const addCalls = [];
     const makeDash = () => {
       const projects = [
         { id: "demo", path: "D:\\demo", tasks: [], isDefault: true, driveRootDisabled: false },
-        { id: "drive-d", path: "D:\\", tasks: [], isDefault: false, driveRootDisabled: !driveAllowed },
+        { id: "drive-d", path: "D:\\", tasks: [], isDefault: false, driveRoot: true, driveRootDisabled: !driveAllowed },
       ];
       return {
         service: { state: "ready", version: "0.2.3", port: 47645 },
@@ -5527,7 +5528,8 @@ function makeDoc(...cards) {
         capabilities: { command: true, workspaceAdd: true, workspaceRemove: true },
         projects,
         plugins: [],
-        connections: [{ id: "conn_ws", label: "Gemini · ws" }],
+        connections: ["conn_ws", "second", "third"].map(id => ({ id, label: id })),
+        trustedGroup: { members: [], projects: [], revision: 0 },
         policies: projects.map((p) => ({
           projectId: p.id,
           revision: 1,
@@ -5560,6 +5562,7 @@ function makeDoc(...cards) {
           getDashboard: async () => makeDash(),
           listApprovals: async () => ({ items: [] }),
           listActivity: async () => ({ items: [], nextCursor: null }),
+          configureGroup: async (...args) => groupCalls.push(args),
           setDriveRoots: async (allowed) => {
             setCalls.push(Boolean(allowed));
             if (!locked) driveAllowed = Boolean(allowed);
@@ -5596,13 +5599,32 @@ function makeDoc(...cards) {
       assert.ok(moreBtn, "advanced settings toggle should exist");
       moreBtn.click();
 
+      const groupSection = topShadow.querySelector('[data-section="trusted-group"]');
+      assert.ok(groupSection, "trusted connections should be available in advanced settings");
+      groupSection.querySelector("button").click();
+      assert.ok(topShadow.querySelector('[data-section="trusted-group"]').textContent.includes("Select at least two"));
+      const groupBox = () => topShadow.querySelector('[data-section="trusted-group"]');
+      assert.equal(groupBox().querySelectorAll("input").length, 5, "three accounts, one ordinary project and consent");
+      for (let i = 0; i < 5; i++) {
+        const cb = groupBox().querySelectorAll("input")[i];
+        cb.checked = true;
+        cb.dispatchEvent({ type: "change" });
+      }
+      const submitGroup = groupBox().querySelector(".gb-btn-primary");
+      assert.ok(!submitGroup.disabled);
+      submitGroup.click();
+      await new Promise(r => setTimeout(r, 20));
+      assert.deepEqual(groupCalls, [[["conn_ws", "second", "third"], { demo: makeDash().projects[0].path }, 0]]);
       const driveSection = topShadow.querySelector('[data-section="drive-roots"]');
       assert.ok(driveSection, "drive-roots section should render inside advanced settings");
       const toggle = driveSection.querySelector('[role="switch"]');
       assert.equal(toggle?.getAttribute("aria-checked"), "false");
 
+      // Repainting the permissions drawer must not lose the user's position.
+      topShadow.querySelector(".gb-drawer-body").scrollTop = 137;
       // Enabling requires second confirmation
       toggle.click();
+      assert.equal(topShadow.querySelector(".gb-drawer-body").scrollTop, 137);
       assert.deepEqual(setCalls, [], "first click must show confirmation without toggling yet");
       assert.ok(topShadow.textContent.includes("Desktop, Documents and Downloads"));
       for (const fn of doc._listeners.get("keydown")) fn({ key: "Escape", target: doc.body });

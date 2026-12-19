@@ -197,6 +197,12 @@ class DesktopUiTests(unittest.TestCase):
             self.assertEqual(resp.getheader("Cache-Control"), "no-store")
             self.assertIn(b"desktop-bar", body)
 
+            with patch("mimetypes.guess_type", return_value=("text/plain", None)):
+                conn.request("GET", "/panel.js")
+                script = conn.getresponse()
+                script.read()
+                self.assertEqual(script.getheader("Content-Type"), "text/javascript")
+
             # 非法 Host 头必须被 403 拒绝（防止 DNS Rebinding）
             conn.request("GET", "/index.html?desktop=1", headers={"Host": "evil.example.com"})
             resp_host = conn.getresponse()

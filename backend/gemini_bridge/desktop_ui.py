@@ -168,6 +168,12 @@ def copy_to_clipboard(text: str) -> bool:
 class _ReadOnlyStaticHandler(http.server.SimpleHTTPRequestHandler):
     """仅提供 UI 目录白名单静态文件的最小回环 HTTP 处理器，校验 Host、禁用缓存与目录浏览。"""
 
+    # Windows registry associations can map .js to text/plain, rejected by ES modules.
+    extensions_map = {
+        **http.server.SimpleHTTPRequestHandler.extensions_map,
+        ".js": "text/javascript", ".css": "text/css", ".html": "text/html",
+    }
+
     def log_message(self, format, *args):  # noqa: A002
         return
 
@@ -1673,10 +1679,39 @@ def run_desktop_companion(
             window.show()
         watcher.start()
 
+    def check_drawer_start():
+        if exiting.is_set():
+            return
+        try:
+            if window.evaluate_js("Boolean(window.__bridgeDrawerReady)"):
+                return
+            logger.error("Desktop drawer startup timed out. Check WebView2 and local UI assets.")
+            window.run_js("""
+              if (!window.__bridgeDrawerReady && !document.getElementById('bridge-retry')) {
+                const dialog = document.createElement('dialog');
+                dialog.id = 'bridge-retry';
+                dialog.style.cssText = 'padding:16px;border:0;border-radius:10px;max-width:85vw;color:#222;background:white';
+                const zh = navigator.language.startsWith('zh');
+                dialog.textContent = zh ? '审批助手加载超时，请检查 WebView2 和本机界面文件。'
+                  : 'Bridge failed to load. Check WebView2 and local UI files.';
+                const button = document.createElement('button');
+                button.textContent = zh ? '重新加载' : 'Reload';
+                button.onclick = () => location.reload();
+                dialog.append(button);
+                document.body.append(dialog);
+                dialog.showModal();
+              }
+            """)
+        except Exception:
+            logger.exception("Unable to check desktop drawer startup")
+
     def on_page_ready():
         if drawer:
             window.events.loaded.wait(3)
             drawer.window = window
+            timer = threading.Timer(8, check_drawer_start)
+            timer.daemon = True
+            timer.start()
             drawer.present()
 
     try:

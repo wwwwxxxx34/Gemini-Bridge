@@ -1785,7 +1785,11 @@ if (IS_DESKTOP && new URLSearchParams(location.search).get("toolbar") === "1") {
   document.documentElement.dataset.drawer = "toolbar";
   import("./desktop_drawer.js").then(({ mountToolbar }) => mountToolbar());
 } else if (IS_DESKTOP && new URLSearchParams(location.search).get("drawer") === "1") {
-  import("./desktop_drawer.js").then(({ mountDrawer }) => mountDrawer(serviceSection()));
+  import("./desktop_drawer.js").then(({ mountDrawer }) => {
+    mountDrawer(serviceSection());
+    window.__bridgeDrawerReady = true;
+    document.getElementById("bridge-retry")?.remove();
+  });
 } else {
   startPanel();
 }

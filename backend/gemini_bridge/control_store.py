@@ -12,6 +12,7 @@ from pathlib import Path
 
 from .command_policy import command_allow_options, command_prefix, valid_prefixes
 from .i18n import load_ui_lang_pref, resolve_lang, t
+from .settings import is_drive_root
 from .note_routing import NoteRouting, Problem, stamp
 
 MODES = {"allow", "ask", "deny"}
@@ -113,6 +114,7 @@ class Store(NoteRouting):
 
     def _init_schema(self):
         ddl = (
+            "CREATE TABLE IF NOT EXISTS trusted_group(id INTEGER PRIMARY KEY, data TEXT NOT NULL)",
             "CREATE TABLE IF NOT EXISTS connections(id TEXT PRIMARY KEY,label TEXT NOT NULL)",
             "CREATE TABLE IF NOT EXISTS catalogs(instance TEXT PRIMARY KEY,data TEXT NOT NULL)",
             "CREATE TABLE IF NOT EXISTS current_links(instance TEXT,cid TEXT,PRIMARY KEY(instance,cid))",
@@ -640,7 +642,76 @@ class Store(NoteRouting):
                         ).fetchall()
                         for row in rows:
                             self.finish(db, row, "stale", self._text("activity.project_changed"))
+            self.update_group_projects(db, config)
             db.execute("INSERT OR REPLACE INTO catalogs VALUES (?,?)", (instance, json.dumps(config)))
+
+    @staticmethod
+    def trusted_group(db):
+        row = db.execute("SELECT data FROM trusted_group WHERE id=1").fetchone()
+        return json.loads(row[0]) if row else {"members": [], "projects": [], "revision": 0, "known": {}}
+
+    @staticmethod
+    def write_group(db, group):
+        group["revision"] += 1
+        db.execute("INSERT OR REPLACE INTO trusted_group VALUES (1,?)", (json.dumps(group),))
+
+    def put_policy(self, db, cid, project, policy):
+        revision = self.policy(db, cid, project)[0] + 1
+        db.execute("INSERT OR REPLACE INTO policies VALUES (?,?,?,?)",
+                   (cid, project, revision, json.dumps(dict(policy, connectionId=cid))))
+        self.event(db, None, cid, project, "policy.save", "succeeded",
+                   self._text("activity.policy_saved", revision=revision))
+        self.stale_approvals(db, cid, project)
+
+    def group_defaults(self, db, group, catalog, project):
+        policy = dict(read="allow", write="allow", command="allow", commandAllowPrefixes=[],
+                      delete="ask", push="ask", power="ask",
+                      tasks={k: "ask" for k in catalog["projects"][project].get("tasks", {})},
+                      plugins={p["permissionKey"]: "ask" for p in catalog.get("plugins", [])})
+        for cid in group["members"]:
+            self.put_policy(db, cid, project, policy)
+
+    def update_group_projects(self, db, catalog):
+        group = self.trusted_group(db)
+        if not group["members"]:
+            return
+        roots = {k: v["root"] for k, v in catalog["projects"].items()}
+        old = group["known"]
+        if roots == old:
+            return
+        # A changed path under an existing name never inherits the old grant.
+        group["projects"] = [k for k in group["projects"] if k in roots and roots[k] == old.get(k)]
+        for key in roots.keys() - old.keys():
+            if not is_drive_root(roots[key]):
+                group["projects"].append(key)
+                self.group_defaults(db, group, catalog, key)
+        group["known"] = roots
+        self.write_group(db, group)
+
+    def configure_group(self, instance, members, projects, revision):
+        with self.tx() as db:
+            old = self.trusted_group(db)
+            if type(revision) is not int or revision != old["revision"]:
+                raise Problem("revision_conflict", self._text("approval.policy_revision_conflict"))
+            row = db.execute("SELECT data FROM catalogs WHERE instance=?", (instance,)).fetchone()
+            if not row:
+                raise Problem("unavailable", self._text("approval.catalog_unavailable"))
+            catalog = json.loads(row[0])
+            roots = {k: v["root"] for k, v in catalog["projects"].items()}
+            live = {r[0] for r in db.execute("SELECT cid FROM connected_links WHERE instance=?", (instance,))}
+            if (not isinstance(members, list) or not isinstance(projects, dict)
+                    or any(not isinstance(c, str) or c not in live for c in members)
+                    or len(set(members)) != len(members) or len(members) == 1
+                    or (not members and projects)
+                    or any(k not in roots or roots[k] != path or is_drive_root(path)
+                           for k, path in projects.items())):
+                raise Problem("invalid_policy", self._text("approval.invalid_policy"))
+            group = dict(members=members, projects=list(projects), known=roots, revision=revision)
+            for key in projects:
+                if key not in old["projects"] or set(members) != set(old["members"]):
+                    self.group_defaults(db, group, catalog, key)
+            self.write_group(db, group)
+            return {"revision": group["revision"]}
 
     def reset_plugin_grants(self, db, links):
         for cid in links:
@@ -757,20 +828,30 @@ class Store(NoteRouting):
             if commands:
                 policy.setdefault("command", previous.get("command", "ask"))
                 policy.setdefault("commandAllowPrefixes", previous.get("commandAllowPrefixes", []))
-            db.execute(
-                "INSERT OR REPLACE INTO policies VALUES (?,?,?,?)",
-                (cid, project, revision + 1, json.dumps(policy)),
-            )
-            self.event(
-                db,
-                None,
-                cid,
-                project,
-                "policy.save",
-                "succeeded",
-                self._text("activity.policy_saved", revision=revision + 1),
-            )
-            self.stale_approvals(db, cid, project)
+            self.put_policy(db, cid, project, policy)
+            group = self.trusted_group(db)
+            if cid in group["members"] and project in group["projects"]:
+                # Only propagate edits. Unchanged grants from an approval card stay local.
+                for peer in group["members"]:
+                    if peer == cid:
+                        continue
+                    _, target = self.policy(db, peer, project)
+                    for key, value in policy.items():
+                        if key == "connectionId" or value == previous.get(key):
+                            continue
+                        if key in ("tasks", "plugins"):
+                            before = previous.get(key, {})
+                            modes = target.setdefault(key, {})
+                            for name in before.keys() - value.keys():
+                                modes.pop(name, None)
+                            modes.update({k: v for k, v in value.items() if v != before.get(k)})
+                        elif key == "commandAllowPrefixes":
+                            # Prefixes can only be granted locally from a command card.
+                            removed = set(previous.get(key, [])) - set(value)
+                            target[key] = [p for p in target.get(key, []) if p not in removed]
+                        else:
+                            target[key] = value
+                    self.put_policy(db, peer, project, target)
         return {"projectId": project, "policy": policy, "revision": revision + 1}
 
     def stale_approvals(self, db, cid, project, keep=None):
@@ -1099,6 +1180,7 @@ class Store(NoteRouting):
         with self.read_tx() as db:
             last = db.execute("SELECT * FROM last_tool_calls WHERE instance=?", (instance,)).fetchone()
             return {
+                "trustedGroup": {k: v for k, v in self.trusted_group(db).items() if k != "known"},
                 # Resolve paths at read time so approvals follow a draft into its permanent chat.
                 # The global, paginated approval list is not a reliable per-chat busy signal.
                 "activeApprovalScopes": [

@@ -8730,6 +8730,11 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
     }
   }
 
+  function groupedProject(dash, project) {
+    return dash.trustedGroup?.members.includes(state.selectedConnectionId) &&
+      dash.trustedGroup.projects.includes(project?.id);
+  }
+
   async function applyApproveMode() {
     const dash = state.dashboard;
     if (!dash || !state.selectedProjectId) return;
@@ -8737,6 +8742,10 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
     const installedPlugins = Array.isArray(dash.plugins) ? dash.plugins : [];
     const withCommand = supportsCommandPolicy(dash, state.policyDraft);
     const nextPolicy = buildPresetPolicy("approve", state.selectedConnectionId, project, installedPlugins, withCommand);
+    if (groupedProject(dash, project)) {
+      nextPolicy.write = "allow";
+      if (withCommand) nextPolicy.command = "allow";
+    }
     state.policyDraft = nextPolicy;
     state.policyDirty = JSON.stringify(nextPolicy) !== state.policyBaseline;
     if (dash.enforcement !== "active") {
@@ -9606,6 +9615,74 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
     return box;
   }
 
+  function renderGroup(dash) {
+    const group = dash.trustedGroup;
+    const zh = getLang() !== "en";
+    const box = el("div", { class: "gb-box", "data-section": "trusted-group" });
+    const title = zh ? "可信连接组" : "Trusted connections";
+    const toggle = el("button", { type: "button", class: "gb-mini-btn",
+      text: title + " · " + group.members.length, "aria-expanded": String(Boolean(state.groupDraft)) });
+    box.append(toggle);
+    toggle.addEventListener("click", () => {
+      state.groupDraft = state.groupDraft ? null : {
+        members: new Set(group.members), projects: new Map(dash.projects
+          .filter(p => group.projects.includes(p.id)).map(p => [p.id, p.path])),
+        revision: group.revision, confirmed: false,
+      };
+      renderTop();
+    });
+    const draft = state.groupDraft;
+    if (!draft) return box;
+    const hint = text => box.append(el("p", { style: "font-size:12px;line-height:1.5", text }));
+    hint(zh ? "选至少两个连接。新增勾选的项目，以及今后新增的普通项目，将自动允许读取、写入、命令，其他操作询问。更换成员会重置勾选项目的策略。"
+      : "Select at least two connections. Newly selected and future non-drive projects allow read, write and commands. Other tools ask. Changing members resets selected policies.");
+    const check = (text, checked, update) => {
+      const input = el("input", { type: "checkbox", checked });
+      input.addEventListener("change", () => {
+        draft.confirmed = false;
+        update(input.checked);
+        renderTop();
+      });
+      box.append(el("label", { style: "display:flex;gap:6px;align-items:center;overflow-wrap:anywhere;padding:4px 0" },
+        [input, el("span", { text })]));
+    };
+    const names = new Map(dash.connections.map(c => [c.id, c.label]));
+    for (const id of new Set([...names.keys(), ...draft.members])) {
+      check((names.get(id) || (zh ? "离线" : "Offline")) + " · " + id.slice(-8), draft.members.has(id),
+        on => on ? draft.members.add(id) : draft.members.delete(id));
+    }
+    hint(zh ? "同步设置的项目（整盘除外）" : "Sync settings for these projects (except drives)");
+    for (const p of dash.projects.filter(p => !p.driveRoot)) {
+      check(p.id + " · " + p.path, draft.projects.get(p.id) === p.path,
+        on => on ? draft.projects.set(p.id, p.path) : draft.projects.delete(p.id));
+    }
+    hint(zh ? "审批卡授权仅对当前连接生效。取消勾选只停止同步，已有权限保留。清空连接可解散组。"
+      : "Approval cards stay local. Unchecking stops sync and keeps permissions. Clear all members to disband.");
+    check(zh ? "确认应用。允许命令可绕过删除、推送和电源询问。" : "Confirm. Commands can bypass delete, push and power prompts.",
+      draft.confirmed, on => { draft.confirmed = on; });
+    const apply = el("button", { type: "button", class: "gb-btn-primary",
+      disabled: draft.busy || !draft.confirmed || draft.members.size === 1 || state.policyDirty,
+      text: state.policyDirty ? tr("overlay.unsavedChanges") : (zh ? "应用组设置" : "Apply group") });
+    apply.addEventListener("click", async () => {
+      draft.busy = true;
+      apply.disabled = true;
+      try {
+        await transport.configureGroup([...draft.members], draft.members.size ? Object.fromEntries(draft.projects) : {}, draft.revision);
+        state.groupDraft = null;
+        await refreshAll(true, true);
+        showToast(zh ? "可信组设置已保存" : "Trusted group saved");
+      } catch (error) {
+        draft.busy = false;
+        state.groupDraft = null;
+        showToast(error.message || tr("overlay.errUnknown"), "error");
+        await refreshAll(false, true);
+      }
+      renderTop();
+    });
+    box.append(apply);
+    return box;
+  }
+
   function renderDrawer() {
     if (!state.drawerTab) {
       state.lastAnimatedDrawerTab = null;
@@ -9889,7 +9966,7 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
           : closeBtn,
       ])
     );
-    const body = el("div", { class: "gb-drawer-body" });
+    const body = el("div", { class: "gb-drawer-body", "data-drawer-body": state.drawerTab });
 
     if (isSetup || state.transportError) {
       body.append(renderSetupGuideContent());
@@ -9943,7 +10020,12 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
         const saving = state.policySaveState === "saving";
         const effectivePolicy = state.policyBaseline || draft;
         const summary = describePolicySummary(effectivePolicy, project, installedPlugins);
-        const simpleMode = summary.mode;
+        const grouped = groupedProject(dash, project);
+        const current = typeof effectivePolicy === "string" ? JSON.parse(effectivePolicy) : effectivePolicy;
+        const trustedPreset = grouped && current?.read === "allow" && current.write === "allow" &&
+          current.command === "allow" && [current.delete, current.push, current.power,
+            ...Object.values(current.tasks || {}), ...Object.values(current.plugins || {})].every(v => v === "ask");
+        const simpleMode = grouped ? (trustedPreset ? "approve" : summary.mode === "auto" ? "auto" : "custom") : summary.mode;
 
         if ((!desktop || currentChatSession(dash)) && dash?.capabilities?.sessionModes && typeof transport.setSessionMode === "function") {
           const curSess = currentChatSession(dash);
@@ -10012,7 +10094,8 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
             ]),
             el("span", {
               class: "gb-mode-desc",
-              text: tr("overlay.modeApproveDesc"),
+              text: grouped ? (getLang() === "en" ? "Group · Allow read, write and commands. Ask for other tools."
+                : "可信组 · 允许读取、写入和命令，其他工具询问。") : tr("overlay.modeApproveDesc"),
             }),
           ]
         );
@@ -10365,6 +10448,7 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
             }),
           ]);
           adv.append(connectorBox);
+          if (dash.trustedGroup && transport.configureGroup) adv.append(renderGroup(dash));
 
           // 界面语言切换（与侧边栏、桌面托盘和后端共享偏好）
           const langSel = el("select", {
@@ -11194,11 +11278,17 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
       }
     }
 
+    const settingsBody = '[data-drawer-body="settings"]';
+    const previousScroll = topRoot.querySelector(settingsBody)?.scrollTop;
     topRoot.replaceChildren(stack);
+    if (previousScroll > 0) {
+      const nextBody = stack.querySelector(settingsBody);
+      if (nextBody) nextBody.scrollTop = previousScroll;
+    }
     if (keepFieldSelector) {
       const nextInput = topRoot.querySelector(keepFieldSelector);
       if (nextInput && !nextInput.disabled) {
-        nextInput.focus?.();
+        nextInput.focus?.({ preventScroll: true });
         if (selStart !== null && selEnd !== null && typeof nextInput.setSelectionRange === "function") {
           try {
             nextInput.setSelectionRange(selStart, selEnd);
@@ -13792,6 +13882,7 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
           origin: state.dashboard?.service?.origin ?? "",
           enf: state.dashboard?.enforcement,
           proj: state.selectedProjectId,
+          groupRevision: state.dashboard?.trustedGroup?.revision,
           driveRoots: [state.dashboard?.driveRootsAllowed, state.dashboard?.driveRootsLocked],
           projs: (state.dashboard?.projects ?? []).map((p) => `${p.id}:${p.isDefault ? 1 : 0}`),
           sess: curSessForSig

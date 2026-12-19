@@ -79,8 +79,10 @@ def dashboard(directory, store, instance, service, chat_path=None):
                 "tasks": list(p["tasks"])[:32],
                 "isDefault": name == data.get("default"),
             }
-            if not drive_status["driveRootsAllowed"] and is_drive_root(p["root"]):
-                item["driveRootDisabled"] = True
+            if is_drive_root(p["root"]):
+                item["driveRoot"] = True
+                if not drive_status["driveRootsAllowed"]:
+                    item["driveRootDisabled"] = True
             projects.append(item)
     except (OSError, KeyError, TypeError, ValueError, AttributeError):
         projects, registry = [], "unavailable"
@@ -131,6 +133,7 @@ def dispatch(request, directory=None):
             "path.reveal": {"path"},
             "fileCards.resolve": {"fileRef", "chatPath"},
             "fileCards.reveal": {"fileRef", "chatPath"},
+            "policy.group": {"members", "projects", "revision"},
             "policy.save": {"projectId", "policy", "revision"},
             "approvals.list": set(),
             "approvals.decide": {"id", "decision"},
@@ -252,6 +255,8 @@ def dispatch(request, directory=None):
             data = native_add(store.catalog(instance), request, directory=directory)
         elif op == "projects.remove":
             data = native_remove(store.catalog(instance), request, directory=directory)
+        elif op == "policy.group":
+            data = store.configure_group(instance, request["members"], request["projects"], request["revision"])
         elif op == "policy.save":
             catalog = store.catalog(instance)
             data = store.save(

@@ -144,6 +144,20 @@
 
 - 默认工作区停用时，无参 `file_access_scope()` 只返回当前连接可见的项目目录清单（`registered_projects`、`disabled_projects`）和开关状态，不读取磁盘内容或改变默认项目。可显式传入子项目名或使用绝对路径。
 
+### 可信连接组（可选）
+
+当 `dashboard.get` 返回 `trustedGroup: {members, projects, revision}` 时，可通过本机 `policy.group` 管理一个可信组。
+`members` 是连接 ID 数组，`projects` 在响应中是项目 ID 数组，在保存请求中是项目 ID 到当前路径的映射，用于防止误选已换路径的项目。
+
+```json
+{"v":1,"op":"policy.group","members":["a","b","c"],"projects":{"demo":"/work/demo"},"revision":0}
+```
+
+- 必须选择至少两个已连接成员，或传空数组和空映射解散。取消同步保留已保存的权限。版本冲突时刷新后再选择。
+- 更换成员时重设所选项目。成员不变时只初始化新勾选项目。随后新增的普通项目自动加入，磁盘根目录始终排除。
+- 初始化允许读取、写入、命令，删除、推送、电源、任务和插件询问。命令自身可执行删除等操作，仅适合完全可信的连接。
+- `policy.save` 在同一事务内同步组内该项目改动的权限项。审批卡授权和会话限制仍按连接独立处理。
+
 ### 2.2 `policy.save`
 请求：
 ```json

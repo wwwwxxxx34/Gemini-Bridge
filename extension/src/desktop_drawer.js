@@ -57,6 +57,7 @@ export function mountDrawer(service) {
   const closeDrawer = () => window.pywebview.api.dismiss_drawer();
   const transport = {
     decideApproval: api.decideApproval,
+    configureGroup: api.configureGroup,
     saveProjectPolicy: api.saveProjectPolicy,
     pickWorkspaceDirectory: api.pickWorkspaceDirectory,
     addWorkspace: api.addWorkspace,
