@@ -271,8 +271,9 @@ def add_file_tools(
         offset: Annotated[int, Field(ge=0)] = 0,
         max_bytes: Annotated[int, Field(ge=1, le=MAX_READ_BYTES)] | None = None,
         encoding: Literal["utf8", "base64"] = "utf8",
+        full: bool = False,
     ) -> dict:
-        """Read a local file (读取本机文件/本地代码). UTF-8 up to 32 KiB fits one call; larger files preview 16 KiB, then 64 KiB per next_offset. Base64 defaults to 16 KiB. For full reads set max_bytes=65536 (max 1 MiB) and follow next_offset. For sandbox copies use create_download_url or create_download_urls."""
+        """Read a local file (读取本机文件/本地代码). To read all, use full=true from offset (1 MiB/call), repeating at next_offset until null. Explicit max_bytes takes priority. Default UTF-8: whole up to 32 KiB, else 16 KiB preview then 64 KiB pages. Base64 defaults to 16 KiB. For sandbox copies use create_download_url or create_download_urls."""
         p = get_path(path)
         if not stat.S_ISREG(p.stat().st_mode):
             raise ValueError("Only regular files may be read.")
@@ -282,7 +283,9 @@ def add_file_tools(
             if not stat.S_ISREG(info.st_mode):
                 raise ValueError("Only regular files may be read.")
             if max_bytes is None:
-                if encoding == "base64":
+                if full:
+                    max_bytes = MAX_READ_BYTES
+                elif encoding == "base64":
                     max_bytes = PREVIEW_BYTES
                 elif offset:
                     max_bytes = CONTINUATION_BYTES
@@ -301,6 +304,7 @@ def add_file_tools(
             if more and not data:
                 raise ValueError("Increase max_bytes or use base64 for this byte range.")
         return {"path": str(p), "encoding": encoding, "content": rendered,
+                "total_bytes": info.st_size, "remaining_bytes": max(0, info.st_size - offset - len(data)),
                 "next_offset": offset + len(data) if more else None}
 
     @mcp.tool(annotations=read_only)
