@@ -1,3 +1,4 @@
+import { mountGlass } from "./qyin_glass.js";
 // Gemini Bridge 页内嵌入式控制台（极简减法版 · Shadow DOM 隔离）
 // 1. 输入框下方：极简单行条（品牌与状态点 + 项目/模式 + 仅出现时才显示的待确认徽章 + 记录 / 设置）
 // 2. 输入框上方审批卡：标题与路径 + 默认收起的「查看改动」+「允许一次 / 后端提供的长期放行选项 / 拒绝」
@@ -3589,6 +3590,51 @@ SOFTWARE.
   .gb-toggle-pill::after { transition: none; }
 }
 
+/* Qyin 2.0.0. Keep all content and hit targets above the optical surface. */
+.qg-optics {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  border-radius: inherit;
+  z-index: -1;
+  opacity: .62;
+}
+.qg-optics[hidden] { display: none; }
+@media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
+  :is(.gb-bar,.gb-mode-card,.gb-toggle-pill,.gb-approval-body,.gb-btn-primary) {
+    position: relative;
+    isolation: isolate;
+  }
+  .gb-bar > .qg-optics { opacity: .72; }
+  .gb-approval-body > .qg-optics { opacity: .42; }
+  .gb-mode-card[aria-checked="true"] > .qg-optics { opacity: .28; }
+  .gb-btn-primary > .qg-optics { opacity: .84; }
+  .gb-mode-card, .gb-session-box, .gb-switch-row, .gb-box {
+    background-color: color-mix(in srgb,var(--bg) 48%,transparent);
+    background-image: linear-gradient(145deg,#fff6e923,transparent 52%,#e4b39815);
+    border-color: color-mix(in srgb,var(--ink) 13%,transparent);
+    box-shadow: inset 0 1px 1px #ffffff70, inset 0 -1px 2px #66341118, 0 4px 12px #3a1e0d0b;
+  }
+  .gb-drawer {
+    background-image:
+      radial-gradient(ellipse at 8% 25%,#ffbb893b,transparent 47%),
+      radial-gradient(ellipse at 95% 85%,#77bdb633,transparent 47%),
+      linear-gradient(130deg,#fff9e91c,transparent 55%,#df886527);
+    border-color: color-mix(in srgb,var(--ink) 16%,transparent);
+    box-shadow: inset 0 1px 1px #ffffff8c, inset 0 -2px 4px #59301221, var(--shadow);
+  }
+  @supports (backdrop-filter: blur(1px)) {
+    .gb-drawer {
+      background-color: color-mix(in srgb,var(--bg) 72%,transparent);
+      backdrop-filter: blur(24px) saturate(145%);
+    }
+  }
+  .gb-bar-shell[data-liquid] .qg-optics { visibility: hidden; }
+  .gb-toggle-pill[aria-checked="true"] > .qg-optics { opacity: .18; }
+}
+
 `;
 
 export function connectionNameForm(connection, tr, save, done, prompt = false) {
@@ -6200,6 +6246,8 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
 
   topShadow.append(topStyle, topRoot);
   bottomShadow.append(bottomStyle, bottomRoot);
+  const disposeTopGlass = mountGlass(topRoot);
+  const disposeBottomGlass = mountGlass(bottomRoot);
 
   if (toolbarOnly && transport.moveAnchor) {
     // Screen coordinates remain stable as the host moves under the pointer.
@@ -14426,6 +14474,8 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
     for (const cardsEl of document.querySelectorAll('[data-gb-file-cards="1"]')) {
       cardsEl.remove();
     }
+    disposeTopGlass();
+    disposeBottomGlass();
     turnProgressTracker.destroy();
     clearInlineProgressCards();
     for (const hiddenEl of document.querySelectorAll("[data-gb-file-cards-hidden]")) {

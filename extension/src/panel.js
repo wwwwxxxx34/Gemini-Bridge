@@ -1,3 +1,4 @@
+import { mountGlass } from "./qyin_glass.js";
 // Gemini Bridge 侧栏主控逻辑（Firefox sidebar_action 与 Chrome/Edge sidePanel 通用）
 
 import {
@@ -1778,3 +1779,5 @@ if (IS_DESKTOP && new URLSearchParams(location.search).get("toolbar") === "1") {
 } else {
   startPanel();
 }
+
+if (typeof document !== "undefined") mountGlass(document.body);

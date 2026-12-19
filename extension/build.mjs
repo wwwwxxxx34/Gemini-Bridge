@@ -21,6 +21,7 @@ const RUNTIME_FILES = [
   "bridge_overlay.js",
   "turn_progress.js",
   "island_motion.js",
+  "qyin_glass.js",
   "client.js",
   "consent_detector.js",
   "content_boot.js",
