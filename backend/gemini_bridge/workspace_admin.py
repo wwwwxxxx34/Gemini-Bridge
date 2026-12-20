@@ -12,7 +12,7 @@ import subprocess
 
 from .i18n import t
 from .path_reveal import RevealError, resolve_target
-from .settings import drive_roots_allowed, drive_roots_override, is_drive_root
+from .settings import drive_roots_allowed, drive_roots_override, is_drive_root, prune_custom_prompts
 
 LIMIT = 8192
 NAME = re.compile(r"[a-zA-Z0-9_-]{1,64}")
@@ -289,4 +289,5 @@ class WorkspaceAdmin:
             revoke_workspace_access(self.store, db, project_id)
 
         self._persist_projects(current, entries, default, on_tx=on_tx, remove_base_check=project_id)
+        prune_custom_prompts(self.directory, set(entries))
         return {"removedId": project_id, "defaultProjectId": default, "projectsCount": len(entries)}

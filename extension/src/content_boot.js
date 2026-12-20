@@ -162,10 +162,11 @@
     getDismissedUpdateVersion: () => storageGetRaw(DISMISSED_UPDATE_KEY, "").then((v) => String(v ?? "").trim()),
     setDismissedUpdateVersion: (value) => storageSetRaw(DISMISSED_UPDATE_KEY, String(value ?? "").trim()),
     openSidebar: () => sendOp("sidebar.open").catch(() => ({ opened: false })),
-    setSessionName: (number, name) => sendOp("session.name", { number, name }),
     setConnectionName: (cid, name) => sendOp("connections.name", { cid, name }),
     setDesktopSecretUrl: (enabled) => sendOp("prefs.setDesktopSecretUrl", { enabled }),
     setLanguage: (lang) => sendOp("prefs.setLanguage", { lang }),
+    setCustomPrompt: (text, projectId = null) =>
+      sendOp("prefs.setCustomPrompt", { text, ...(projectId ? { projectId } : {}) }),
     setDriveRoots: (allowed) => sendOp("access.setDriveRoots", { allowed: Boolean(allowed) }),
     getSkipWebConsent: () => storageGetRaw(SKIP_KEY, false).then(Boolean),
     setSkipWebConsent: (value) => storageSetRaw(SKIP_KEY, Boolean(value)),

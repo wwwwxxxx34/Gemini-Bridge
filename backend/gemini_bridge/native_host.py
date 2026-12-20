@@ -11,8 +11,9 @@ from . import __version__
 from .control_store import Problem, Store
 from .i18n import save_ui_lang_pref, t, ui_language_payload
 from .settings import (
-    drive_roots_allowed, drive_roots_override, is_drive_root, read_json, set_drive_roots_allowed, state_dir,
-    stored_drive_roots_allowed, state_lock, write_json,
+    drive_roots_allowed, drive_roots_override, get_custom_prompts, is_drive_root, prune_custom_prompts,
+    read_json, set_custom_prompt, set_drive_roots_allowed, state_dir, stored_drive_roots_allowed,
+    state_lock, write_json,
 )
 
 from .workspace_admin import WorkspaceError, native_add, native_remove, native_workspace_request
@@ -90,6 +91,12 @@ def dashboard(directory, store, instance, service, chat_path=None):
         capabilities["ownerNoteScopes"] = True
         capabilities["progressUpdates"] = True
     capabilities["uiLanguage"] = True
+    capabilities["customPrompts"] = True
+    custom_prompts = (
+        prune_custom_prompts(directory, set(data["projects"]))
+        if registry == "ready"
+        else get_custom_prompts(directory)
+    )
     # Only expose the preference. The endpoint, URL secret and tunnel token stay local.
     if sys.platform == "win32":
         prefs = read_json(directory / "desktop_prefs.json", {})
@@ -112,6 +119,7 @@ def dashboard(directory, store, instance, service, chat_path=None):
         "plugins": plugins,
         "capabilities": capabilities,
         "uiLanguage": ui_language_payload(directory),
+        "customPrompts": custom_prompts,
         "ownerNotes": store.list_notes(10) if store else [],
         "progressUpdates": store.list_progress(20) if store else [],
         "chatSessions": store.list_chat_sessions(instance, chat_path=chat_path) if store else [],
@@ -141,10 +149,10 @@ def dispatch(request, directory=None):
             "notes.enqueue": {"text"},
             "notes.cancel": {"id"},
             "session.ticket": {"cid", "path"},
-            "session.name": {"number", "name"},
             "session.mode": {"cid", "path", "mode"},
             "session.project": {"cid", "path", "project"},
             "prefs.setLanguage": {"lang"},
+            "prefs.setCustomPrompt": {"text"},
             "prefs.setDesktopSecretUrl": {"enabled"},
             "notify.send": {"title", "message"},
             "access.setDriveRoots": {"allowed"},
@@ -164,6 +172,8 @@ def dispatch(request, directory=None):
             fields[op] |= set(request) & {"mode", "cid", "from", "scope", "sessionPath"}
         if op == "session.ticket":
             fields[op] |= set(request) & {"draftToken", "lookupOnly"}
+        if op == "prefs.setCustomPrompt" and "projectId" in request:
+            fields[op].add("projectId")
         if op == "approvals.list" and "cursor" in request:
             fields[op] = {"cursor"}
         if request.keys() != fields[op] | {"v", "op"}:
@@ -195,6 +205,13 @@ def dispatch(request, directory=None):
             except ValueError as exc:
                 return error("invalid_request", str(exc))
             data = {"uiLanguage": ui_language_payload(directory)}
+        elif op == "prefs.setCustomPrompt":
+            try:
+                project_id = request.get("projectId")
+                updated = set_custom_prompt(directory, request["text"], project_id=project_id)
+            except ValueError as exc:
+                return error("invalid_request", str(exc))
+            data = {"customPrompts": updated}
         elif op == "access.setDriveRoots":
             if type(request["allowed"]) is not bool:
                 return error("invalid_request", t("native.invalid_fields", directory=directory))
@@ -212,8 +229,6 @@ def dispatch(request, directory=None):
                 return error("invalid_request", t("native.invalid_lookup", directory=directory))
             data = store.chat_ticket(instance, request["cid"], request["path"], request.get("draftToken"),
                                      lookup_only=lookup)
-        elif op == "session.name":
-            data = store.set_session_name(instance, request["number"], request["name"])
         elif op == "session.mode":
             if not store.catalog(instance).get("capabilities", {}).get("sessionModes"):
                 return error("unavailable", t("native.update_helper", directory=directory))

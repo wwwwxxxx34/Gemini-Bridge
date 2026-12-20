@@ -103,7 +103,6 @@ MESSAGES = {
     "approval.simple_commands_only": "Allowing similar commands only works for simple commands.",
     "approval.unknown_connection": "Unknown connection.",
     "connection.invalid_connection": "This connection is no longer valid. Select a connection again.",
-    "session.duplicate_name": "Another chat already uses this name.",
     "connection.invalid_name": "Enter a name of 1 to 32 characters without control characters or only spaces.",
     "connection.duplicate_name": "Another connection already uses this name. Choose a different name.",
     "approval.unknown_permission": "This request contains an unknown permission.",

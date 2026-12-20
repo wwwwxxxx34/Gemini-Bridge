@@ -3,7 +3,7 @@ function connectionNameForm(connection, tr, save, done, prompt = false) {
   form.className = "gb-connection-form";
   const input = document.createElement("input");
   input.className = "gb-ws-input";
-  input.setAttribute("aria-label", typeof connection.id === "number" ? tr("session.label", { number: connection.id }) : tr("connection.label"));
+  input.setAttribute("aria-label", tr("connection.label"));
   input.placeholder = connection.label || tr("connection.label");
   input.autocomplete = "off";
   input.required = true;

@@ -812,6 +812,50 @@ export const DRAWER_CSS = `/* ==================================================
   border-radius: 13px;
   padding: 11px 13px;
 }
+
+.gb-custom-prompt-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gb-custom-prompt-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.gb-custom-prompt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.gb-custom-prompt-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.gb-custom-prompt-input {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  min-height: 54px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.gb-custom-prompt-save {
+  padding: 2px 8px;
+  font-size: 11px;
+}
+.gb-custom-prompt-hint {
+  font-size: 11px;
+  color: var(--ink-muted, var(--muted));
+}
 .gb-drawer-body > .gb-box:not(:first-child) {
   margin-top: 10px;
 }

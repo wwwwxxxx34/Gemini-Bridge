@@ -5,7 +5,7 @@ from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
-from gemini_bridge.control_store import Store, pending_connection_names, pending_session_names
+from gemini_bridge.control_store import Store, pending_connection_names
 from gemini_bridge.native_host import dispatch
 
 
@@ -62,35 +62,21 @@ class ConnectionNamesTest(unittest.TestCase):
             self.assertEqual(item["source"], "办公室")
             self.assertEqual(item["connectionId"], "a")
 
-    def test_per_chat_names_follow_promoted_ticket_and_preserve_decisions(self):
+    def test_session_approvals_use_connection_name_and_reject_session_renaming(self):
         store = Store(self.path)
         store.sync_links("live", self.links)
         draft = store.chat_ticket("live", "a", "draft:" + "a" * 36)["sessionToken"]
-        self.assertFalse(pending_session_names(self.directory, "live"))
         store.chat_ticket("live", "a", "/app/one", draft)
-        other = store.chat_ticket("live", "a", "/app/two")["sessionToken"]
-        self.assertEqual(pending_session_names(self.directory, "live"), {1: "Gemini web", 2: "Gemini web"})
         with store.tx() as db:
-            for token in (draft, other):
-                store.enqueue(db, "live", "a", "p", "write_file", ["a"], "demo", "", {},
-                              {"session": {"token": token}}, 1)
+            store.enqueue(db, "live", "a", "p", "write_file", ["a"], "demo", "", {},
+                          {"session": {"token": draft}}, 1)
         with patch("gemini_bridge.native_host.health", return_value=("live", {})):
-            def save(number, name):
-                return dispatch({"v": 1, "op": "session.name", "number": number, "name": name}, self.directory)
-
-            self.assertTrue(save(1, "Design")["ok"])
-            self.assertEqual(save(2, "design")["error"]["code"], "duplicate_name")
-            self.assertFalse(save(True, "Other")["ok"])
-            self.assertTrue(save(2, "")["ok"])
-            self.assertFalse(pending_session_names(self.directory, "live"))
-            self.assertTrue(save(2, "Docs")["ok"])
-        store = Store(self.path)
+            res = dispatch({"v": 1, "op": "session.name", "number": 1, "name": "Design"}, self.directory)
+            self.assertEqual(res["error"]["code"], "unsupported")
         items = store.approvals()["items"]
-        self.assertEqual({i["source"] for i in items}, {"Design · Gemini web", "Docs · Gemini web"})
-        self.assertTrue(all(i["status"] == "pending" for i in items))
-        self.assertEqual(store.chat_ticket("live", "a", "/app/one")["revision"], 1)
-        self.assertEqual(store.decide(items[0]["id"], "deny", instance="live")["source"], items[0]["source"])
-        self.assertEqual(store.activity(None)["items"][0]["source"], items[0]["source"])
+        self.assertEqual([i["source"] for i in items], ["Gemini web"])
+        self.assertEqual(store.decide(items[0]["id"], "deny", instance="live")["source"], "Gemini web")
+        self.assertEqual(store.activity(None)["items"][0]["source"], "Gemini web")
 
     def test_reject_invalid_stale_and_duplicate_names(self):
         store = Store(self.path)

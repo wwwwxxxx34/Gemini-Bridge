@@ -87,7 +87,7 @@ class DesktopDrawerTest(unittest.TestCase):
             host.request(owner="island")
             host.outside_press((30, 30))
             self.assertIsNone(host.owner)
-            for tab in ("setup", "name:a", "session:1", "approval:b"):
+            for tab in ("setup", "name:a", "approval:b"):
                 host.request(tab, owner="notification")
                 host.outside_press((30, 30))
                 self.assertEqual(host.owner, "notification")

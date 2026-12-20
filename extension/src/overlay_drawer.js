@@ -613,20 +613,6 @@ export function createDrawer({
             adv.append(el("div", {}, [el("span", { class: "gb-select-wrap" }, [connSel])]));
           }
 
-          if (curSessForHeader?.number && transport.setSessionName) {
-            const { number, name } = curSessForHeader;
-            const title = tr("session.label", { number });
-            const form = connectionNameForm({ id: number, label: name || title }, tr,
-              transport.setSessionName, () => {
-                state.nameDrafts.delete(number);
-                return refreshAll(false);
-              });
-            const input = form.querySelector("input");
-            input.setAttribute("data-field", "session-name");
-            input.value = state.nameDrafts.get(number) ?? "";
-            input.addEventListener("input", () => state.nameDrafts.set(number, input.value));
-            adv.append(el("div", { text: title }), form);
-          }
           const current = dash.connections.find(c => c.id === state.selectedConnectionId);
           if (current && transport.setConnectionName) {
             const form = connectionNameForm(current, tr, transport.setConnectionName, () => {
@@ -638,6 +624,98 @@ export function createDrawer({
             input.value = state.nameDrafts.get(current.id) ?? "";
             input.addEventListener("input", () => state.nameDrafts.set(current.id, input.value));
             adv.append(el("div", { text: tr("connection.label") }), form);
+          }
+
+          if (typeof transport.setCustomPrompt === "function") {
+            const prompts = dash.customPrompts && typeof dash.customPrompts === "object"
+              ? dash.customPrompts
+              : { global: "", projects: {} };
+            const projectPrompts = prompts.projects && typeof prompts.projects === "object" ? prompts.projects : {};
+            const targetProject =
+              dash.projects.find((p) => p.id === state.selectedProjectId) ||
+              dash.projects.find((p) => p.isDefault) ||
+              null;
+            const customWrap = el("div", { class: "gb-box gb-custom-prompt-box" });
+            const makePromptEditor = ({ key, label, placeholder, savedValue, projectId }) => {
+              const draftVal = state.customPromptDrafts.has(key)
+                ? state.customPromptDrafts.get(key)
+                : String(savedValue ?? "");
+              const isSaving = state.customPromptSaving.has(key);
+              const ta = el("textarea", {
+                class: "gb-custom-prompt-input",
+                rows: "3",
+                maxlength: "4000",
+                placeholder,
+                "data-field": projectId ? "custom-prompt-project" : "custom-prompt-global",
+              });
+              ta.value = draftVal;
+              ta.disabled = isSaving;
+              ta.addEventListener("input", () => {
+                state.customPromptDrafts.set(key, ta.value);
+              });
+              const saveBtn = el("button", {
+                type: "button",
+                class: "gb-btn-ghost gb-custom-prompt-save",
+                text: tr("customPrompt.save"),
+                disabled: isSaving,
+              });
+              saveBtn.addEventListener("click", async () => {
+                if (state.customPromptSaving.has(key)) return;
+                const val = ta.value;
+                state.customPromptSaving.add(key);
+                renderTop();
+                try {
+                  const res = await transport.setCustomPrompt(val, projectId);
+                  if (res?.customPrompts && dash) {
+                    dash.customPrompts = res.customPrompts;
+                  }
+                  state.customPromptDrafts.delete(key);
+                  showToast?.(tr("customPrompt.saved"), "ok");
+                  await refreshAll(false);
+                } catch (err) {
+                  showToast?.(tr("customPrompt.saveFailed", { error: err?.message || String(err) }), "err");
+                } finally {
+                  state.customPromptSaving.delete(key);
+                  renderTop();
+                }
+              });
+              return el("div", { class: "gb-custom-prompt-field" }, [
+                el("div", { class: "gb-custom-prompt-head" }, [
+                  el("span", { class: "gb-custom-prompt-label", text: label }),
+                  saveBtn,
+                ]),
+                ta,
+              ]);
+            };
+            const hasProjectOverride = Boolean(
+              targetProject && typeof projectPrompts[targetProject.id] === "string" && projectPrompts[targetProject.id].trim()
+            );
+            if (targetProject) {
+              customWrap.append(
+                makePromptEditor({
+                  key: `project:${targetProject.id}`,
+                  label: tr("customPrompt.projectLabel", { name: targetProject.id }),
+                  placeholder: tr("customPrompt.projectPlaceholder"),
+                  savedValue: projectPrompts[targetProject.id] || "",
+                  projectId: targetProject.id,
+                })
+              );
+              if (hasProjectOverride) {
+                customWrap.append(
+                  el("div", { class: "gb-custom-prompt-hint", text: tr("customPrompt.overrideHint") })
+                );
+              }
+            }
+            customWrap.append(
+              makePromptEditor({
+                key: "global",
+                label: tr("customPrompt.globalLabel"),
+                placeholder: tr("customPrompt.globalPlaceholder"),
+                savedValue: prompts.global || "",
+                projectId: null,
+              })
+            );
+            adv.append(customWrap);
           }
 
           const setField = (k, v) => {

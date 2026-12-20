@@ -103,7 +103,6 @@ MESSAGES = {
     "approval.simple_commands_only": "同类放行只适用于简单命令。",
     "approval.unknown_connection": "未知连接。",
     "connection.invalid_connection": "连接已失效，请重新选择连接。",
-    "session.duplicate_name": "其他会话已使用此名称，请换一个名称。",
     "connection.invalid_name": "请输入 1 至 32 个字符的名称，不能全为空格或含有控制字符。",
     "connection.duplicate_name": "其他连接已使用此名称，请换一个名称。",
     "approval.unknown_permission": "此审批包含未知权限。",

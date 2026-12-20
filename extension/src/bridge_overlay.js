@@ -87,6 +87,8 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
 
     drawerTab: null, // null | "settings" | "records" | "notes" | "setup"
     nameDrafts: new Map(),
+    customPromptDrafts: new Map(),
+    customPromptSaving: new Set(),
     moreSettingsOpen: false, // 每次打开设置卡片强制回到 false（默认只显示摘要）
     projectMenuOpen: false,
     islandExpanded: false, // 首页顶部灵动岛默认收拢，悬停/点击时展开
@@ -731,8 +733,21 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
       assertCurrentEditor();
       if (!ready) throw new Error(tr("overlay.errCannotInsert"));
     }
+    const resolveActiveCustomPrompt = () => {
+      const prompts = state.dashboard?.customPrompts;
+      if (!prompts || typeof prompts !== "object") return "";
+      const projectMap = prompts.projects && typeof prompts.projects === "object" ? prompts.projects : {};
+      const defaultProjectId = state.dashboard?.projects?.find((p) => p.isDefault)?.id || null;
+      const effectiveProjectId = reply?.project || defaultProjectId || null;
+      if (effectiveProjectId) {
+        const projectText = typeof projectMap[effectiveProjectId] === "string" ? projectMap[effectiveProjectId].trim() : "";
+        if (projectText) return projectText;
+      }
+      return typeof prompts.global === "string" ? prompts.global.trim() : "";
+    };
+    const customText = resolveActiveCustomPrompt();
     const before = lexical ? getEditorPlainText(editor) : "";
-    fillChatTicketDraft(editor, reply.sessionToken, document, { headerMode });
+    fillChatTicketDraft(editor, reply.sessionToken, document, { headerMode, customText });
     if (lexical) {
       const containsTicket = (text) => {
         const tokens = extractTicketTokens(text);
@@ -744,7 +759,7 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
       if (!written && document.activeElement === editor && document.getSelection?.()?.isCollapsed &&
           getEditorPlainText(editor) === before &&
           !extractTicketTokens(before).length) {
-        const addition = ticketAddition(before, reply.sessionToken, headerMode);
+        const addition = ticketAddition(before, reply.sessionToken, headerMode, customText);
         if (insertLexicalBeforeInput(editor, document, addition)) {
           written = await waitForStableEditor(editor, containsTicket);
           assertCurrentEditor();

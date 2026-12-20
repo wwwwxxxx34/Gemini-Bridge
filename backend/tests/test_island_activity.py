@@ -61,19 +61,18 @@ class ActivityTests(unittest.TestCase):
     def test_source_uses_connection_and_path_and_duration_survives_restart(self):
         store = Store(self.path)
         store.sync_links(self.instance, {"a": "Gemini A", "b": "Gemini B"})
-        for number, cid in enumerate(("a", "b"), 1):
+        for cid in ("a", "b"):
             store.chat_ticket(self.instance, cid, "/agent")
-            store.set_session_name(self.instance, number, "Chat " + cid)
         start = time.time() - 2
         with patch("gemini_bridge.control_store.time.time", return_value=start), store.tx() as db:
             call = store.start_tool_call(db, self.instance, "project", "read_file", "a.txt",
                                          cid="b", chat_path="/agent")
-        self.assertEqual(self.activity.sample(True)["source"], "Chat b")
+        self.assertEqual(self.activity.sample(True)["source"], "Gemini B")
         with patch("gemini_bridge.control_store.time.time", return_value=start + 1.5):
             store.finish_tool_call(self.instance, call, "succeeded")
         finished = IslandActivity(self.directory).sample(True)
         self.assertEqual(finished["duration"], 1.5)
-        self.assertEqual(finished["source"], "Chat b")
+        self.assertEqual(finished["source"], "Gemini B")
 
     def test_short_calls_and_failures(self):
         store = Store(self.path)

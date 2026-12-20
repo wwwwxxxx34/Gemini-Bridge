@@ -63,8 +63,8 @@ export function mountDrawer(service) {
     removeWorkspace: api.removeWorkspace,
     setDriveRoots: api.setDriveRoots,
     setLanguage: api.setLanguage,
+    setCustomPrompt: api.setCustomPrompt,
     setConnectionName: api.setConnectionName,
-    setSessionName: api.setSessionName,
     setSessionMode: api.setSessionMode,
     setSessionProject: api.setSessionProject,
     setDesktopSecretUrl: api.setDesktopSecretUrl,
@@ -107,14 +107,12 @@ export function mountDrawer(service) {
       const dash = await api.getDashboard();
       if (generation !== current) return;
       if (syncLangFromDashboard(dash.uiLanguage)) applyDomI18n();
-      const number = tab.startsWith("session:") ? Number(tab.slice(8)) : null;
-      const conn = number ? { id: number, label: t("session.label", { number }) }
-        : dash.connections.find(c => c.id === tab.slice(5));
+      const conn = dash.connections.find(c => c.id === tab.slice(5));
       if (!conn) return closeDrawer();
       dismiss.setAttribute("aria-label", t("overlay.close"));
-      heading.textContent = number ? t("session.ask", { number }) : t("connection.ask");
-      hint.textContent = t(number ? "session.hint" : "connection.hint");
-      const form = connectionNameForm(conn, t, number ? api.setSessionName : api.setConnectionName, () => {
+      heading.textContent = t("connection.ask");
+      hint.textContent = t("connection.hint");
+      const form = connectionNameForm(conn, t, api.setConnectionName, () => {
         if (generation === current) closeDrawer();
       }, true);
       naming.append(form);
@@ -144,7 +142,7 @@ export function mountDrawer(service) {
     window.__bridgeTab = tab;
     const approval = tab.startsWith("approval:");
     const management = tab === "service" || tab === "setup";
-    const mode = /^(name|session):/.test(tab) ? "name" : management ? "service" : approval ? "review" : "island";
+    const mode = tab.startsWith("name:") ? "name" : management ? "service" : approval ? "review" : "island";
     if (mode !== root.dataset.drawer) suspend();
     root.dataset.drawer = mode;
     if (mode === "name") {

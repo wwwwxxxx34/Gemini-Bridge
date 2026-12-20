@@ -50,26 +50,6 @@ def pending_connection_names(directory, instance) -> dict[str, str]:
         return {}
 
 
-SESSION_LINKS = (
-    " FROM session_names n JOIN chat_sessions s ON s.token=n.token "
-    "JOIN connected_links l ON l.cid=s.cid JOIN connection_display c ON c.id=s.cid "
-    "WHERE l.instance=? AND s.chat_path NOT LIKE 'draft:%' "
-)
-
-
-def pending_session_names(directory, instance):
-    if not instance:
-        return {}
-    try:
-        uri = (Path(directory) / "control.sqlite3").resolve().as_uri() + "?mode=ro"
-        with closing(sqlite3.connect(uri, uri=True, timeout=0.1)) as db:
-            return dict(db.execute(
-                "SELECT n.id,c.label" + SESSION_LINKS + "AND n.name IS NULL ORDER BY n.id", (instance,)
-            ))
-    except (OSError, sqlite3.OperationalError):
-        return {}
-
-
 def _name_key(name):
     return unicodedata.normalize("NFKC", name.strip()).casefold()
 
@@ -175,14 +155,9 @@ class Store(NoteRouting):
                 "SELECT c.id,coalesce(n.name,c.label) AS label FROM connections c "
                 "LEFT JOIN connection_names n ON n.cid=c.id"
             )
-            # Public serials follow the ticket through draft promotion and re-pairing.
-            if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='session_names'").fetchone():
-                db.execute("CREATE TABLE session_names(id INTEGER PRIMARY KEY, token TEXT UNIQUE, name TEXT)")
-                db.execute("INSERT INTO session_names(token,name) SELECT token,'' FROM chat_sessions ORDER BY rowid")
-            db.execute(
-                "CREATE TRIGGER IF NOT EXISTS register_session_name AFTER INSERT ON chat_sessions "
-                "BEGIN INSERT OR IGNORE INTO session_names(token) VALUES (new.token); END"
-            )
+            db.execute("DROP TRIGGER IF EXISTS register_session_name")
+            db.execute("DROP VIEW IF EXISTS approval_display")
+            db.execute("DROP TABLE IF EXISTS session_names")
             self.migrate_notes(db)
             cols = {row["name"] for row in db.execute("PRAGMA table_info(chat_sessions)").fetchall()}
             if "mode" not in cols:
@@ -196,11 +171,9 @@ class Store(NoteRouting):
                 if "session_token" not in scols:
                     db.execute(f"ALTER TABLE {tbl} ADD COLUMN session_token TEXT")
             db.execute(
-                "CREATE VIEW IF NOT EXISTS approval_display AS "
-                "SELECT a.id, CASE WHEN n.id IS NULL THEN c.label ELSE "
-                "coalesce(nullif(n.name,''),'#'||n.id)||' · '||c.label END AS label "
-                "FROM approvals a JOIN connection_display c ON c.id=a.cid "
-                "LEFT JOIN session_names n ON n.token=a.session_token"
+                "CREATE VIEW approval_display AS "
+                "SELECT a.id, c.label AS label "
+                "FROM approvals a JOIN connection_display c ON c.id=a.cid"
             )
             for tbl in ("active_tool_calls", "last_tool_calls"):
                 tcols = {row["name"] for row in db.execute(f"PRAGMA table_info({tbl})").fetchall()}
@@ -569,8 +542,7 @@ class Store(NoteRouting):
     def list_chat_sessions(self, instance, chat_path: str | None = None):
         with self.read_tx() as db:
             select = (
-                "SELECT cid, chat_path, mode, project, revision, n.id AS number, n.name FROM chat_sessions s "
-                "JOIN session_names n ON n.token=s.token "
+                "SELECT cid, chat_path, mode, project, revision FROM chat_sessions s "
                 "WHERE cid IN (SELECT cid FROM current_links WHERE instance=?) "
                 "AND chat_path NOT LIKE 'draft:%'"
             )
@@ -590,8 +562,6 @@ class Store(NoteRouting):
                 {
                     "cid": r["cid"],
                     "path": r["chat_path"],
-                    "number": r["number"],
-                    "name": r["name"] or "",
                     "mode": r["mode"],
                     "project": r["project"],
                     "revision": r["revision"],
@@ -687,20 +657,6 @@ class Store(NoteRouting):
         if (name and not label) or len(label) > 32:
             raise Problem("invalid_name", self._text("connection.invalid_name"))
         return label
-
-    def set_session_name(self, instance, number, name):
-        if type(number) is not int or not 0 < number < 2**63:
-            raise Problem("invalid_request", self._text("session.invalid_path"))
-        label = self._validated_name(name)
-        with self.tx() as db:
-            if not db.execute("SELECT 1" + SESSION_LINKS + "AND n.id=?", (instance, number)).fetchone():
-                raise Problem("not_found", self._text("session.connection_unavailable"))
-            if label:
-                others = db.execute("SELECT n.name" + SESSION_LINKS + "AND n.id<>? AND n.name IS NOT NULL", (instance, number))
-                if any(_name_key(r[0]) == _name_key(label) for r in others):
-                    raise Problem("duplicate_name", self._text("session.duplicate_name"))
-            db.execute("UPDATE session_names SET name=? WHERE id=?", (label, number))
-            return {"number": number, "name": label}
 
     def set_connection_name(self, instance, cid, name):
         if not isinstance(cid, str) or not cid or not cid.isprintable():

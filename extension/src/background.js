@@ -18,10 +18,10 @@ import {
   saveProjectPolicy,
   sendDesktopNotification,
   setDriveRoots,
-  setSessionName,
   setConnectionName,
   setDesktopSecretUrl,
   setLanguage,
+  setCustomPrompt,
   setSessionMode,
   setSessionProject,
   stopCall,
@@ -341,14 +341,14 @@ async function handleOperation(message, sender) {
       return setSessionMode(message.cid, message.path, message.mode);
     case "session.project":
       return setSessionProject(message.cid, message.path, message.project);
-    case "session.name":
-      return setSessionName(message.number, message.name);
     case "connections.name":
       return setConnectionName(message.cid, message.name);
     case "prefs.setDesktopSecretUrl":
       return setDesktopSecretUrl(message.enabled);
     case "prefs.setLanguage":
       return setLanguage(message.lang);
+    case "prefs.setCustomPrompt":
+      return setCustomPrompt(message.text, message.projectId ?? null);
     case "access.setDriveRoots":
       return setDriveRoots(message.allowed);
     case "update.check":

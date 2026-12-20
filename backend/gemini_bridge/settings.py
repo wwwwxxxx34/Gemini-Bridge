@@ -42,6 +42,122 @@ def write_json(path, data):
 
 
 LOCAL_SETTINGS_FILE = "local_settings.json"
+MAX_CUSTOM_PROMPT_LENGTH = 4000
+
+
+def _normalize_custom_prompt(value) -> str:
+    if not isinstance(value, str):
+        raise ValueError("Custom prompt must be a string.")
+    text = value.replace("\r\n", "\n").replace("\r", "\n").strip()
+    if len(text) > MAX_CUSTOM_PROMPT_LENGTH:
+        raise ValueError(f"Custom prompt must be at most {MAX_CUSTOM_PROMPT_LENGTH} characters.")
+    return text
+
+
+def _clean_stored_prompt(value) -> str:
+    if not isinstance(value, str):
+        return ""
+    return value.replace("\r\n", "\n").replace("\r", "\n").strip()[:MAX_CUSTOM_PROMPT_LENGTH]
+
+
+def _extract_custom_prompts(data) -> dict:
+    if not isinstance(data, dict):
+        return {"global": "", "projects": {}}
+    global_text = _clean_stored_prompt(data.get("custom_prompt_global"))
+    raw_projects = data.get("custom_prompt_projects")
+    projects = {}
+    if isinstance(raw_projects, dict):
+        for key, value in raw_projects.items():
+            if not isinstance(key, str) or not key.strip():
+                continue
+            cleaned = _clean_stored_prompt(value)
+            if cleaned:
+                projects[key] = cleaned
+    return {"global": global_text, "projects": projects}
+
+
+def get_custom_prompts(directory=None) -> dict:
+    root = Path(directory) if directory is not None else state_dir()
+    try:
+        data = read_json(root / LOCAL_SETTINGS_FILE, {})
+    except (OSError, ValueError, RecursionError):
+        return {"global": "", "projects": {}}
+    return _extract_custom_prompts(data)
+
+
+def set_custom_prompt(directory, text: str, project_id: str | None = None) -> dict:
+    normalized = _normalize_custom_prompt(text)
+    if project_id is not None and (not isinstance(project_id, str) or not project_id.strip()):
+        raise ValueError("projectId must be a non-empty string.")
+    directory = Path(directory)
+    path = directory / LOCAL_SETTINGS_FILE
+    with state_lock(directory, name="local_settings.lock", blocking=True):
+        data = read_json(path, {})
+        if not isinstance(data, dict):
+            raise ValueError("Invalid local_settings.json")
+        if project_id is None:
+            if normalized:
+                data["custom_prompt_global"] = normalized
+            else:
+                data.pop("custom_prompt_global", None)
+        else:
+            existing = data.get("custom_prompt_projects")
+            projects = dict(existing) if isinstance(existing, dict) else {}
+            if normalized:
+                projects[project_id] = normalized
+            else:
+                projects.pop(project_id, None)
+            if projects:
+                data["custom_prompt_projects"] = projects
+            else:
+                data.pop("custom_prompt_projects", None)
+        write_json(path, data)
+        return _extract_custom_prompts(data)
+
+
+def prune_custom_prompts(directory, valid_project_ids) -> dict:
+    root = Path(directory) if directory is not None else state_dir()
+    path = root / LOCAL_SETTINGS_FILE
+    try:
+        preview = read_json(path, {})
+    except (OSError, ValueError, RecursionError):
+        return {"global": "", "projects": {}}
+    if not isinstance(preview, dict):
+        return {"global": "", "projects": {}}
+    raw_projects = preview.get("custom_prompt_projects")
+    if not isinstance(raw_projects, dict) or not raw_projects:
+        return _extract_custom_prompts(preview)
+    valid = set(valid_project_ids)
+    if all(isinstance(k, str) and k in valid and _clean_stored_prompt(v) for k, v in raw_projects.items()):
+        return _extract_custom_prompts(preview)
+    with state_lock(root, name="local_settings.lock", blocking=True):
+        data = read_json(path, {})
+        if not isinstance(data, dict):
+            return {"global": "", "projects": {}}
+        current_projects = data.get("custom_prompt_projects")
+        if isinstance(current_projects, dict):
+            kept = {
+                k: _clean_stored_prompt(v)
+                for k, v in current_projects.items()
+                if isinstance(k, str) and k in valid and _clean_stored_prompt(v)
+            }
+            if kept:
+                data["custom_prompt_projects"] = kept
+            else:
+                data.pop("custom_prompt_projects", None)
+            write_json(path, data)
+        return _extract_custom_prompts(data)
+
+
+def resolve_custom_prompt(custom_prompts, project_id: str | None = None) -> str:
+    if not isinstance(custom_prompts, dict):
+        return ""
+    projects = custom_prompts.get("projects")
+    if project_id and isinstance(projects, dict):
+        text = _clean_stored_prompt(projects.get(project_id))
+        if text:
+            return text
+    return _clean_stored_prompt(custom_prompts.get("global"))
 
 
 def is_drive_root(value) -> bool:

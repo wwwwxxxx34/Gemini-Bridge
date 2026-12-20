@@ -30,9 +30,33 @@ import { MockElement, makeBtn, makeDoc } from "./dom.mjs";
   const ticket = "GB-4F8A-9C2E-1B7D";
   fillChatTicketDraft(editor, ticket, {});
   fillChatTicketDraft(editor, ticket, {});
-  assert.equal(editor.value, "原有草稿\n会话编号：" + ticket);
+  assert.equal(editor.value, "会话编号：" + ticket + "\n\n原有草稿");
   assert.throws(() => fillChatTicketDraft(editor, "GB-4F8A-9C2E-1B7E", {}), /其他会话凭证/);
   assert.deepEqual(events, ["input"]);
+  // 自定义文字：独立点击前置到现有草稿之前
+  const customEd = {
+    tagName: "TEXTAREA", value: "请帮我修复 bug",
+    setRangeText(text, start, end) { this.value = this.value.slice(0, start) + text + this.value.slice(end); },
+    dispatchEvent() {},
+  };
+  fillChatTicketDraft(customEd, ticket, {}, { customText: "先看 README\r\n再改代码" });
+  assert.equal(customEd.value, "会话编号：" + ticket + "\n先看 README\n再改代码\n\n请帮我修复 bug");
+  // 自定义文字去重：草稿中已包含（兼容 CRLF/LF）时不再重复插入
+  const dedupEd = {
+    tagName: "TEXTAREA", value: "先看 README\r\n再改代码\n正文",
+    setRangeText(text, start, end) { this.value = this.value.slice(0, start) + text + this.value.slice(end); },
+    dispatchEvent() {},
+  };
+  fillChatTicketDraft(dedupEd, ticket, {}, { customText: "先看 README\n再改代码" });
+  assert.equal(dedupEd.value, "会话编号：" + ticket + "\n\n先看 README\r\n再改代码\n正文");
+  // headerMode（激活连接器）紧随 @连接器 后插入
+  const headerEd = {
+    tagName: "TEXTAREA", value: "@Gemini Bridge",
+    setRangeText(text, start, end) { this.value = this.value.slice(0, start) + text + this.value.slice(end); },
+    dispatchEvent() {},
+  };
+  fillChatTicketDraft(headerEd, ticket, {}, { headerMode: true, customText: "全局规则" });
+  assert.equal(headerEd.value, "@Gemini Bridge\n会话编号：" + ticket + "\n全局规则\n\n");
   // 兼容旧 UUIDv4 凭证格式
   const legacyEd = {
     tagName: "TEXTAREA", value: "",

@@ -461,8 +461,25 @@ function formatTicketMarker(token) {
   return `会话编号：${token}`;
 }
 
-function ticketAddition(before, token, headerMode) {
-  return (before.trim() ? "\n" : "") + formatTicketMarker(token) + (headerMode ? "\n\n" : "");
+function normalizeCustomPrompt(text) {
+  return String(text ?? "").replace(/\r\n/g, "\n").replace(/\r/g, "\n").trim();
+}
+
+function resolveInsertedCustomPrompt(before, customText) {
+  const clean = normalizeCustomPrompt(customText);
+  if (!clean) return "";
+  const normalizedBefore = String(before ?? "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  return normalizedBefore.includes(clean) ? "" : clean;
+}
+
+function ticketAddition(before, token, headerMode, customText = "") {
+  const marker = formatTicketMarker(token);
+  const cleanCustom = resolveInsertedCustomPrompt(before, customText);
+  const block = cleanCustom ? `${marker}\n${cleanCustom}` : marker;
+  if (!headerMode && before.trim()) {
+    return `${block}\n\n`;
+  }
+  return (before.trim() ? "\n" : "") + block + (headerMode || cleanCustom ? "\n\n" : "");
 }
 
 function extractTicketTokens(text) {
@@ -519,7 +536,7 @@ function appendPlainLine(editor, doc, line) {
   return false;
 }
 
-function fillChatTicketDraft(editor, token, doc = document, { headerMode = false } = {}) {
+function fillChatTicketDraft(editor, token, doc = document, { headerMode = false, customText = "" } = {}) {
   const cleanToken = String(token ?? "").trim();
   if (!TICKET_VALUE_RE.test(cleanToken)) throw new Error(tr("overlay.errInvalidToken"));
   const before = getEditorPlainText(editor);
@@ -528,31 +545,61 @@ function fillChatTicketDraft(editor, token, doc = document, { headerMode = false
     throw new Error(tr("overlay.errOtherToken"));
   }
   if (existingTokens.length) return;
-  moveCaretToEnd(editor, doc);
+  const prependStandalone = !headerMode && before.trim().length > 0;
+  if (prependStandalone) moveCaretToStart(editor, doc);
+  else moveCaretToEnd(editor, doc);
   const lexical = isLexicalEditor(editor);
   if (lexical || editor.tagName === "TEXTAREA" || editor.tagName === "INPUT") {
-    const addition = ticketAddition(before, cleanToken, headerMode);
+    const addition = ticketAddition(before, cleanToken, headerMode, customText);
     if (lexical) return insertLexicalText(editor, doc, addition);
-    editor.setRangeText(addition, before.length, before.length, "end");
+    const pos = prependStandalone ? 0 : before.length;
+    editor.setRangeText(addition, pos, pos, "end");
     editor.dispatchEvent(makeInputEvent("input", "insertText", addition));
     return;
   }
   const marker = formatTicketMarker(cleanToken);
+  const cleanCustom = resolveInsertedCustomPrompt(before, customText);
+  const customLines = cleanCustom ? cleanCustom.split("\n") : [];
   // 方案 3 自然多行抬头：
-  // - headerMode（紧随 @工具芯片 后）：芯片换行 -> 「会话编号：...」 -> 空一行 -> 正文起始行
-  // - 普通模式（单独点「填入凭证」）：若有草稿则另起一行写入「会话编号：...」
+  // - headerMode（紧随 @工具芯片 后）：芯片换行 -> 「会话编号：...」 -> [自定义文字] -> 空一行 -> 正文起始行
+  // - 普通模式（单独点「填入凭证」）：若有草稿则在草稿最前插入「会话编号：...」与[自定义文字]并空一行
   if (headerMode) {
     const break1Fallback = before.trim().length > 0 ? appendParagraphBreak(editor, doc) : false;
-    const lineFallback = appendPlainLine(editor, doc, marker);
+    let lineFallback = appendPlainLine(editor, doc, marker);
+    for (const line of customLines) {
+      appendParagraphBreak(editor, doc, { blank: !line });
+      if (line) lineFallback = appendPlainLine(editor, doc, line) || lineFallback;
+    }
     const break2Fallback = appendParagraphBreak(editor, doc, { blank: true });
     const break3Fallback = appendParagraphBreak(editor, doc);
     if (lineFallback) {
-      const inp = makeInputEvent("input", "insertText", marker);
+      const inp = makeInputEvent("input", "insertText", cleanCustom ? `${marker}\n${cleanCustom}` : marker);
       if (inp) editor.dispatchEvent(inp);
     } else if (break1Fallback || break2Fallback || break3Fallback) {
       const inp = makeInputEvent("input", "insertParagraph", null);
       if (inp) editor.dispatchEvent(inp);
     }
+    moveCaretToEnd(editor, doc);
+    return;
+  }
+  if (prependStandalone && typeof doc.createElement === "function" && typeof editor.insertBefore === "function") {
+    const frag = doc.createDocumentFragment ? doc.createDocumentFragment() : null;
+    const makeLine = (text) => {
+      const p = doc.createElement("p");
+      if (text) p.append(doc.createTextNode(text));
+      else p.append(doc.createElement("br"));
+      return p;
+    };
+    const nodes = [makeLine(marker), ...customLines.map(makeLine), makeLine("")];
+    const ref = editor.firstChild || null;
+    if (frag) {
+      for (const n of nodes) frag.append(n);
+      editor.insertBefore(frag, ref);
+    } else {
+      for (const n of nodes) editor.insertBefore(n, ref);
+    }
+    const inp = makeInputEvent("input", "insertText", cleanCustom ? `${marker}\n${cleanCustom}` : marker);
+    if (inp) editor.dispatchEvent(inp);
     moveCaretToEnd(editor, doc);
     return;
   }
@@ -562,11 +609,19 @@ function fillChatTicketDraft(editor, token, doc = document, { headerMode = false
   }
   const beforeInsertLen = getEditorPlainText(editor).length;
   anyDomFallback = appendPlainLine(editor, doc, marker) || anyDomFallback;
+  for (const line of customLines) {
+    anyDomFallback = appendParagraphBreak(editor, doc, { blank: !line }) || anyDomFallback;
+    if (line) anyDomFallback = appendPlainLine(editor, doc, line) || anyDomFallback;
+  }
+  if (cleanCustom) {
+    anyDomFallback = appendParagraphBreak(editor, doc, { blank: true }) || anyDomFallback;
+    anyDomFallback = appendParagraphBreak(editor, doc) || anyDomFallback;
+  }
   if (getEditorPlainText(editor).length <= beforeInsertLen) {
     throw new Error(tr("overlay.errCannotInsert"));
   }
   if (anyDomFallback) {
-    const inp = makeInputEvent("input", "insertText", marker);
+    const inp = makeInputEvent("input", "insertText", cleanCustom ? `${marker}\n${cleanCustom}` : marker);
     if (inp) editor.dispatchEvent(inp);
   }
   moveCaretToEnd(editor, doc);

@@ -135,10 +135,8 @@ class IslandActivity:
                         ORDER BY priority,ts DESC LIMIT 1
                     )
                     SELECT a.id,a.action,a.summary,a.project,a.status,a.ts,a.started,
-                           coalesce(nullif(n.name,''),'#'||n.id,c.label,'')
-                    FROM latest a LEFT JOIN connection_display c ON c.id=a.cid
-                    LEFT JOIN chat_sessions s ON s.cid=a.cid AND s.chat_path=a.chat_path
-                    LEFT JOIN session_names n ON n.token=s.token""",
+                           coalesce(c.label,'')
+                    FROM latest a LEFT JOIN connection_display c ON c.id=a.cid""",
                     (instance, instance, time.time() - 5, time.time()),
                 ).fetchone()
         except (OSError, ValueError, sqlite3.Error):

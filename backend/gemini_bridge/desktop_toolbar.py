@@ -9,6 +9,7 @@ import time
 import uuid
 
 from .control_store import CHAT_PATH
+from .settings import resolve_custom_prompt
 
 
 log = logging.getLogger(__name__)
@@ -528,6 +529,22 @@ class ToolbarApi:
                 token = self._ticket(cid, key)
                 if home:
                     host.pending[cid] = token
+                sessions = dash.get("chatSessions") or []
+                bound = next(
+                    (
+                        s.get("project")
+                        for s in sessions
+                        if s.get("cid") == cid and (s.get("path") == path or s.get("token") == token)
+                    ),
+                    None,
+                )
+                default_proj = next(
+                    (p.get("id") for p in (dash.get("projects") or []) if p.get("isDefault")),
+                    None,
+                )
+                custom = resolve_custom_prompt(dash.get("customPrompts"), bound or default_proj)
+                if custom:
+                    return f"会话编号：{token}\n{custom}\n\n"
                 return f"会话编号：{token}\n\n"
 
             try:
