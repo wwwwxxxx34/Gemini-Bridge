@@ -30,6 +30,22 @@ DEFAULT_ANCHOR = (0.5, 0.055)
 compact_bar = lru_cache(maxsize=96)(render_bar)
 
 
+def cursor_pos(gui=None):
+    """Return the cursor position, or None when the desktop denies access (e.g. RDP/UAC)."""
+    if gui is None:
+        import win32gui as gui
+    error = getattr(gui, "error", None)
+    errors = (
+        (error, OSError)
+        if isinstance(error, type) and issubclass(error, BaseException)
+        else (OSError,)
+    )
+    try:
+        return gui.GetCursorPos()
+    except errors:
+        return None
+
+
 def approach(value, goal, elapsed, duration):
     # Reversible, time-based motion; no jumps if the pointer changes direction.
     step = elapsed / duration
@@ -388,7 +404,7 @@ class DesktopIsland:
         return (left, top, left + w, top + h), scale
 
     def hit(self, point):
-        if not self.geometry or self.image is None or not getattr(self, "bar_width", 0):
+        if point is None or not self.geometry or self.image is None or not getattr(self, "bar_width", 0):
             return None
         (x, y), _ = self.geometry
         u = (point[0] - x) * (self.bar_width + 2 * PAD) / self.image.width - PAD
@@ -423,12 +439,24 @@ class DesktopIsland:
             return 0
         if msg not in (c.WM_LBUTTONDOWN, c.WM_LBUTTONUP, c.WM_MOUSEMOVE):
             return gui.DefWindowProc(hwnd, msg, wp, lp)
-        point = gui.GetCursorPos()
+        point = cursor_pos(gui)
+        if point is None and self.geometry:
+            (gx, gy), _ = self.geometry
+            point = (
+                gx + ctypes.c_short(lp & 0xFFFF).value,
+                gy + ctypes.c_short(lp >> 16).value,
+            )
         key = self.hit(point)
-        if msg == c.WM_LBUTTONDOWN:
+        if msg == c.WM_LBUTTONDOWN and point is not None:
             self.down = (key, self.last_id, point, self.anchor)
             gui.SetCapture(hwnd)
-        elif msg == c.WM_MOUSEMOVE and self.down and self.down[0] == "toggle" and wp & c.MK_LBUTTON:
+        elif (
+            msg == c.WM_MOUSEMOVE
+            and point is not None
+            and self.down
+            and self.down[0] == "toggle"
+            and wp & c.MK_LBUTTON
+        ):
             _, _, (x, y), (ax, ay) = self.down
             dx, dy = point[0] - x, point[1] - y
             if self.drag or abs(dx) + abs(dy) > 5:
@@ -618,7 +646,7 @@ class DesktopIsland:
         if self.last_id != identity:
             self.last_id = identity
             self.down = None
-        self.hover = self.hit(gui.GetCursorPos())
+        self.hover = self.hit(cursor_pos(gui))
         if self.hover in ("toggle", "permissions"):
             self.hover_until = now + 0.24
         elapsed = (

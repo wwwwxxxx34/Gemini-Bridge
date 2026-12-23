@@ -323,9 +323,9 @@ def _health_ready(base, *, local=False):
         return False
 
 
-def _monitor_tunnel(done, origin, port, report):
+def _monitor_tunnel(done, origin, port, report, *, initial_delay=5):
     failures = 0
-    delay = 5
+    delay = initial_delay
     while not done.wait(delay):
         if _health_ready(origin):
             failures = 0
@@ -690,7 +690,13 @@ class ServiceController:
                     if not console:
                         self._record_endpoint(digest, first_endpoint)
 
-            threading.Thread(target=_monitor_tunnel, daemon=True, args=(done, origin, key[0], report)).start()
+            monitor_kwargs = {"initial_delay": 12} if token else {}
+            threading.Thread(
+                target=_monitor_tunnel,
+                daemon=True,
+                args=(done, origin, key[0], report),
+                kwargs=monitor_kwargs,
+            ).start()
             try:
                 while not stop.is_set() and self._tunnel_proc.poll() is None and not failed.wait(.2):
                     pass
@@ -779,6 +785,7 @@ class ServiceController:
             keep = (
                 next_prefs["mode"] == "tunnel"
                 and next_prefs["tunnelProvider"] == self._prefs["tunnelProvider"]
+                and not self._health_warning
                 and self._tunnel_proc is not None and self._tunnel_proc.poll() is None
             )
         stopped = self._stop_worker(keep_tunnel=keep)
@@ -1234,6 +1241,7 @@ class ApprovalWatcher:
         self._stop = threading.Event()
         self._seen_pending: set[str] = set()
         self._had_pending = False
+        self._wakeup_warn_until = 0.0
         self._thread = threading.Thread(target=self._loop, daemon=True)
 
     def start(self) -> None:
@@ -1276,10 +1284,22 @@ class ApprovalWatcher:
         wake = self.directory / "desktop_wakeup"
         if wake.is_file():
             try:
+                raw = wake.read_text(encoding="utf-8", errors="replace").strip()
                 wake.unlink(missing_ok=True)
-            except OSError:
-                pass
-            self.on_wakeup()
+            except FileNotFoundError:
+                return
+            except OSError as exc:
+                now = time.monotonic()
+                if now >= self._wakeup_warn_until:
+                    self._wakeup_warn_until = now + 60.0
+                    logger.warning("Could not consume desktop wakeup signal %s: %s", wake, exc)
+                return
+            self._wakeup_warn_until = 0.0
+            tab = raw[4:] if raw.startswith("tab:") and len(raw) > 4 else None
+            try:
+                self.on_wakeup(tab)
+            except TypeError:
+                self.on_wakeup()
 
     def _loop(self) -> None:
         while not self._stop.wait(self.interval):

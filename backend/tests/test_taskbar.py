@@ -297,3 +297,213 @@ class TaskbarTest(unittest.TestCase):
             self.assertIsNotNone(restarted)
             self.assertEqual(restarted[-1], 340)
             self.assertEqual(from_handle_calls.count(tl_hwnd), 3)
+
+    def test_taskbar_run_survives_cursor_access_denied(self):
+        class FakeWinError(Exception):
+            pass
+
+        button = TaskbarButton(Mock(), Mock())
+        button.pinned = True
+        button.on_outside_press = Mock()
+
+        fake_gui = types.ModuleType("win32gui")
+        fake_gui.error = FakeWinError
+        fake_gui.WNDCLASS = lambda: SimpleNamespace()
+        fake_gui.LoadCursor = lambda *_: 1
+        fake_gui.RegisterClass = lambda *_: 1
+        fake_gui.CreateWindowEx = lambda *_: 101
+        fake_gui.DestroyWindow = Mock()
+        fake_gui.UnregisterClass = Mock()
+        fake_gui.PumpWaitingMessages = lambda: 0
+        fake_gui.GetForegroundWindow = lambda: 0
+        fake_gui.IsWindow = lambda hwnd: hwnd == 10
+        fake_gui.GetWindowRect = lambda hwnd: (0, 1040, 1920, 1080)
+        fake_gui.GetCursorPos = Mock(side_effect=FakeWinError(5, "GetCursorPos", "Access is denied."))
+        fake_gui.IsWindowVisible = lambda _hwnd: True
+        fake_gui.WindowFromPoint = lambda _pt: 101
+        fake_gui.GetAncestor = lambda hwnd, _flag: hwnd
+        fake_gui.SetWindowPos = Mock()
+        fake_gui.ShowWindow = Mock()
+
+        fake_api = types.ModuleType("win32api")
+        fake_api.GetModuleHandle = lambda *_: 1
+
+        fake_con = types.ModuleType("win32con")
+        fake_con.IDC_HAND = 32649
+        fake_con.WS_EX_LAYERED = 0x80000
+        fake_con.WS_EX_TOOLWINDOW = 0x80
+        fake_con.WS_EX_TOPMOST = 0x8
+        fake_con.WS_POPUP = 0x80000000
+        fake_con.SS_NOTIFY = 0x100
+        fake_con.VK_LBUTTON = 0x01
+        fake_con.HWND_TOPMOST = -1
+        fake_con.SWP_NOACTIVATE = 0x10
+        fake_con.SWP_NOSIZE = 0x1
+        fake_con.SWP_SHOWWINDOW = 0x40
+        fake_con.SW_HIDE = 0
+        fake_con.QS_ALLINPUT = 0x04FF
+
+        def stop_on_wait(*_):
+            button.stopped.set()
+            return 0
+
+        fake_user32 = SimpleNamespace(
+            SetThreadDpiAwarenessContext=lambda *_: 0,
+            SystemParametersInfoW=lambda *_: 1,
+            GetAsyncKeyState=lambda *_: 0x8000,
+            IsZoomed=lambda *_: 0,
+            MsgWaitForMultipleObjects=stop_on_wait,
+        )
+        fake_dwmapi = SimpleNamespace(DwmFlush=lambda: 1)
+        fake_ctypes = SimpleNamespace(
+            c_void_p=lambda v: v,
+            c_int=lambda v: SimpleNamespace(value=v),
+            byref=lambda v: v,
+            windll=SimpleNamespace(user32=fake_user32, dwmapi=fake_dwmapi),
+        )
+
+        layout = (10, (0, 1040, 1920, 1080), (0, 0, 1920, 1080), ((1600, 1046), (76, 28)), 1.0, True, 400)
+        with (
+            patch.dict(sys.modules, {"win32gui": fake_gui, "win32api": fake_api, "win32con": fake_con}),
+            patch("gemini_bridge.taskbar.ctypes", fake_ctypes),
+            patch("gemini_bridge.taskbar.taskbar_reader", return_value=lambda: layout),
+            patch("gemini_bridge.taskbar.draw_chip", return_value=Mock()),
+            patch("gemini_bridge.taskbar.idle_frame", return_value=Mock()),
+            patch("gemini_bridge.taskbar.paint_layer") as paint,
+        ):
+            button.run()
+
+        paint.assert_called_once()
+        button.fallback.assert_not_called()
+        button.on_outside_press.assert_not_called()
+
+    def _run_repeater_reader(self, repeater, children, *, tray_left=2247, bar_rect=(0, 1392, 2560, 1440),
+                             forbid_child_walk=False):
+        bar_hwnd = 100
+        tray_hwnd = 200
+        bar_root = object()
+
+        class FakeWalker:
+            def GetFirstChild(self, node):
+                if node is bar_root:
+                    return repeater
+                if node is repeater:
+                    if forbid_child_walk:
+                        raise AssertionError("fast path must not walk TaskbarFrameRepeater children")
+                    return children[0] if children else None
+                return None
+
+            def GetNextSibling(self, node):
+                if node is repeater:
+                    return None
+                idx = children.index(node)
+                return children[idx + 1] if idx + 1 < len(children) else None
+
+        fake_gui = types.ModuleType("win32gui")
+        fake_gui.FindWindow = lambda cls, _name: bar_hwnd if cls == "Shell_TrayWnd" else 0
+        fake_gui.IsWindowVisible = lambda hwnd: hwnd == bar_hwnd
+        fake_gui.FindWindowEx = lambda parent, _after, cls, _name: (
+            tray_hwnd if (parent, cls) == (bar_hwnd, "TrayNotifyWnd") else 0
+        )
+        fake_gui.GetWindowRect = lambda hwnd: {
+            bar_hwnd: bar_rect,
+            tray_hwnd: (tray_left, bar_rect[1], bar_rect[2], bar_rect[3]),
+        }[hwnd]
+
+        fake_api = types.ModuleType("win32api")
+        fake_api.MonitorFromWindow = lambda _bar, _flag: 1
+        fake_api.GetMonitorInfo = lambda _mon: {"Monitor": (0, 0, bar_rect[2], bar_rect[3])}
+
+        fake_con = types.ModuleType("win32con")
+        fake_con.MONITOR_DEFAULTTONEAREST = 2
+
+        fake_winreg = types.ModuleType("winreg")
+        fake_winreg.HKEY_CURRENT_USER = 0
+        fake_winreg.OpenKey = Mock(side_effect=OSError("no theme key"))
+
+        fake_system = types.ModuleType("System")
+        fake_system.IntPtr = lambda value: value
+        fake_windows = types.ModuleType("System.Windows")
+        fake_automation = types.ModuleType("System.Windows.Automation")
+        fake_automation.AutomationElement = SimpleNamespace(
+            FromHandle=lambda ptr: bar_root if ptr == bar_hwnd else None
+        )
+        fake_automation.TreeWalker = SimpleNamespace(RawViewWalker=FakeWalker())
+
+        fake_user32 = SimpleNamespace(GetDpiForWindow=lambda _hwnd: 96)
+        fake_ctypes = SimpleNamespace(
+            c_void_p=lambda value: value,
+            windll=SimpleNamespace(user32=fake_user32),
+        )
+
+        modules = {
+            "win32gui": fake_gui,
+            "win32api": fake_api,
+            "win32con": fake_con,
+            "winreg": fake_winreg,
+            "System": fake_system,
+            "System.Windows": fake_windows,
+            "System.Windows.Automation": fake_automation,
+        }
+        with (
+            patch.dict(sys.modules, modules),
+            patch("gemini_bridge.taskbar.load_automation"),
+            patch("gemini_bridge.taskbar.ctypes", fake_ctypes),
+        ):
+            read = taskbar_reader()
+            return read()
+
+    def test_win11_26h2_repeater_excludes_system_tray_children(self):
+        def make_node(left, right, automation_id="", class_name=""):
+            return SimpleNamespace(
+                Current=SimpleNamespace(
+                    AutomationId=automation_id,
+                    ClassName=class_name,
+                    BoundingRectangle=SimpleNamespace(Left=left, Right=right),
+                )
+            )
+
+        repeater = make_node(0, 2552, automation_id="TaskbarFrameRepeater", class_name="ItemsRepeater")
+        children = [
+            make_node(12, 60, automation_id="StartButton", class_name="ToggleButton"),
+            make_node(64, 759, automation_id="Appid: Chrome", class_name="TaskListButtonAutomationPeer"),
+            make_node(0, 0, automation_id="HiddenButton", class_name="ToggleButton"),
+            make_node(float("nan"), float("inf"), automation_id="BadRect", class_name="ToggleButton"),
+            make_node(2100, 2240, automation_id="SystemTrayIcon", class_name="CustomIcon"),
+            make_node(2247, 2280, automation_id="SystemTrayIcon", class_name="SystemTray.ChevronIconView"),
+            make_node(2280, 2552, automation_id="SystemTrayIcon", class_name="SystemTray.NormalButton"),
+            make_node(2247, 2500, automation_id="TrayOverflow", class_name="OtherClass"),
+        ]
+
+        result = self._run_repeater_reader(repeater, children, tray_left=2247)
+        self.assertIsNotNone(result)
+        _bar, _rect, _monitor, placement, _scale, _light, apps = result
+        self.assertEqual(apps, 759)
+        pos, size = placement
+        self.assertGreater(pos[0], 759)
+        self.assertLess(pos[0] + size[0], 2247)
+
+        # Non-finite outer BoundingRectangle.Right also falls back to child walk.
+        inf_repeater = make_node(0, float("inf"), automation_id="TaskbarFrameRepeater", class_name="ItemsRepeater")
+        inf_result = self._run_repeater_reader(inf_repeater, children, tray_left=2247)
+        self.assertIsNotNone(inf_result)
+        self.assertEqual(inf_result[-1], 759)
+
+        # Repeater containing only SystemTray / invalid children returns None.
+        only_tray = [
+            make_node(2247, 2552, automation_id="SystemTrayIcon", class_name="SystemTray.NormalButton"),
+            make_node(0, 0, automation_id="Empty", class_name="ToggleButton"),
+        ]
+        self.assertIsNone(self._run_repeater_reader(repeater, only_tray, tray_left=2247))
+
+    def test_repeater_fast_path_skips_child_walk(self):
+        repeater = SimpleNamespace(
+            Current=SimpleNamespace(
+                AutomationId="TaskbarFrameRepeater",
+                ClassName="ItemsRepeater",
+                BoundingRectangle=SimpleNamespace(Left=0, Right=759),
+            )
+        )
+        result = self._run_repeater_reader(repeater, [], tray_left=2247, forbid_child_walk=True)
+        self.assertIsNotNone(result)
+        self.assertEqual(result[-1], 759)
