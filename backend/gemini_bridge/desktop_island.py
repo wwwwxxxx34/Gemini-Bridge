@@ -308,6 +308,7 @@ class DesktopIsland:
         self.dot_center = None
         self.anchor = DEFAULT_ANCHOR
         self.enabled = True
+        self.native_island = False
         if not demo:
             try:
                 prefs = read_json(self.path, {})
@@ -315,6 +316,7 @@ class DesktopIsland:
                 if 0 <= x <= 1 and 0 <= y <= 1:
                     self.anchor = (x, y)
                 self.enabled = prefs.get("enabled", True) is True
+                self.native_island = prefs.get("nativeIsland", False) is True
             except (ValueError, TypeError, AttributeError, OSError):
                 log.warning("Cannot read island preferences")
         self.stopped = threading.Event()
@@ -346,7 +348,10 @@ class DesktopIsland:
     def save(self):
         if not self.demo:
             try:
-                write_json(self.path, {"enabled": self.enabled, "anchor": self.anchor})
+                prefs = {"enabled": self.enabled, "anchor": self.anchor}
+                if self.native_island:
+                    prefs["nativeIsland"] = True
+                write_json(self.path, prefs)
             except OSError:
                 log.warning("Cannot save island preferences")
 
