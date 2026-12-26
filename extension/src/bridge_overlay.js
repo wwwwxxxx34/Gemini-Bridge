@@ -7,7 +7,7 @@ import { el, formatAction, formatRemaining, isHighRiskItem } from "./renderers.j
 import { svgIcon } from "./overlay_icons.js";
 import { PAGE_CSS } from "./overlay_page_styles.js";
 import { OVERLAY_CSS } from "./overlay_styles.js";
-import { connectionNameForm, compareReleaseVersions } from "./overlay_helpers.js";
+import { connectionNameForm } from "./overlay_helpers.js";
 import { isEditableElement, isVisibleRect, findComposerPill, isHomeUrlPath, isAgentUrlPath } from "./overlay_page.js";
 import {
   BUILTIN_GEMINI_APPS, normalizeConnectorName, isNonConnectorMenuText, parseMentionMenuItem,
@@ -20,7 +20,6 @@ import {
   pickAutoWebConsentButton, isBridgeConsentCard, MODEL_REPLY_SELECTOR, parseFileCardsBlock,
   isCodeInModelReply, extractRevealableLocalPath, isExtensionContextInvalidated,
 } from "./overlay_web_cards.js";
-import { createUpdates } from "./overlay_updates.js";
 import { createWorkspace } from "./overlay_workspace.js";
 import { createActions } from "./overlay_actions.js";
 import { createApprovals } from "./overlay_approvals.js";
@@ -33,7 +32,7 @@ import { createFiles } from "./overlay_files.js";
 import { createShuttle } from "./overlay_shuttle.js";
 
 export {
-  connectionNameForm, compareReleaseVersions, BUILTIN_GEMINI_APPS, parseMentionMenuItem,
+  connectionNameForm, BUILTIN_GEMINI_APPS, parseMentionMenuItem,
   extractConnectorMenuCandidates, findComposerEditor, hasConnectorMentionInEditor,
   fillChatTicketDraft, deactivateGeminiConnector, activateGeminiConnector,
   pickAutoWebConsentButton, isBridgeConsentCard, parseFileCardsBlock, isCodeInModelReply,
@@ -165,9 +164,6 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
     noteCountTone: "cobalt",
     noteCountTickAt: 0,
     dotAbsorbUntil: 0,
-    updateInfo: null,
-    updateChecking: false,
-    dismissedUpdateVersion: "",
     toast: null,
   };
 
@@ -452,7 +448,6 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
   let activateMorphTimer = null;
   let noteDecrementTimer = null;
   let dotAbsorbTimer = null;
-  let updateCheckTimer = null;
 
   function applyIslandCompactInPlace(compact) {
     const curBar = bottomRoot.querySelector(".gb-bar");
@@ -506,11 +501,6 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
   };
   bottomRoot.addEventListener("mouseenter", onIslandMouseEnter);
   bottomRoot.addEventListener("mouseleave", onIslandMouseLeave);
-
-  const { hasPendingUpdateBanner, checkForRepoUpdate, renderUpdateBannerNode, renderVersionFooterNode } = createUpdates({
-    transport, desktop, state, showToast, renderTop,
-    live,
-  });
 
   function showToast(text, tone = "info") {
     state.toast = { text, tone };
@@ -1244,7 +1234,7 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
 
   const { renderDrawer } = createDrawer({
     transport, desktop, state, defaultConnectorName, effectiveConnectorName, setConnectorName,
-    renderUpdateBannerNode, renderVersionFooterNode, showToast, setSkipWebConsent,
+    showToast, setSkipWebConsent,
     setReplaceNativeSteps, closeDrawerWithSmoothIsland, openOrToggleDrawer, canAddWorkspace,
     canRemoveWorkspace, openWorkspaceAddForm, applyDriveRoots, confirmRemoveWorkspace,
     syncPolicySelection, submitEnqueueNote, submitCancelNote, currentChatPath, currentChatSession,
@@ -1749,7 +1739,7 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
 
   const { renderBottom } = createBar({
     transport, desktop, toolbarOnly, state, effectiveConnectorName, bottomRoot, particleLayer,
-    setIslandExpanded, hasPendingUpdateBanner, showToast, openOrToggleDrawer,
+    setIslandExpanded, showToast, openOrToggleDrawer,
     fillCurrentChatTicket, isConnectorActiveNow, syncNoteCountDisplay, triggerActivateConnector,
     canAddWorkspace, shuttleState, syncAnchors, activeApprovals, submitStopCall, currentChatPath,
     currentChatSession, renderTop, getActiveMcpSignal, renderAll,
@@ -2475,12 +2465,6 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
   if (!desktop) scheduleTrack(600);
   refreshAll(true, false);
   if (!desktop) scanWebConsent();
-  if (typeof transport.checkUpdate === "function" || transport.mode === "extension") {
-    const initialDelay = typeof transport.checkUpdate === "function" && transport.mode !== "extension" ? 0 : 2400;
-    updateCheckTimer = setTimeout(() => {
-      if (!live.destroyed) checkForRepoUpdate({ force: false, quiet: true });
-    }, initialDelay);
-  }
 
   function destroyOverlay() {
     if (live.boundsFrame) cancelAnimationFrame(live.boundsFrame);
@@ -2542,7 +2526,6 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
     clearTimeout(activateMorphTimer);
     clearTimeout(noteDecrementTimer);
     clearTimeout(dotAbsorbTimer);
-    clearTimeout(updateCheckTimer);
     clearTimeout(live.islandHoverTimer);
     clearInterval(countdownTimer);
     resetBgCompletionTracker();

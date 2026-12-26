@@ -253,7 +253,6 @@ function Copy-DesktopAssets([string]$RepoDir, [string]$VenvPython) {
         'overlay_helpers.js',
         'overlay_progress.js',
         'overlay_shuttle.js',
-        'overlay_updates.js',
         'overlay_web_cards.js',
         'overlay_workspace.js',
         'overlay_styles.js',
@@ -328,7 +327,6 @@ function Assemble-ChromiumExtensionFromSource([string]$RepoDir, [string]$DestDir
         'overlay_helpers.js',
         'overlay_progress.js',
         'overlay_shuttle.js',
-        'overlay_updates.js',
         'overlay_web_cards.js',
         'overlay_workspace.js',
         'overlay_styles.js',
@@ -538,7 +536,7 @@ try {
     Copy-Item -LiteralPath $bridgeExe -Destination $cliBridgeExe -Force
     $exeSelfCheckOk = $false
     try {
-        & $cliBridgeExe --version *> $null
+        & $cliBridgeExe --help *> $null
         if ($LASTEXITCODE -eq 0) { $exeSelfCheckOk = $true }
     } catch {
         $exeSelfCheckOk = $false

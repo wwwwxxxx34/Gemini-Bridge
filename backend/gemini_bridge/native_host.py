@@ -7,7 +7,6 @@ import struct
 import subprocess
 import sys
 
-from . import __version__
 from .control_store import Problem, Store
 from .i18n import save_ui_lang_pref, t, ui_language_payload
 from .settings import (
@@ -34,7 +33,7 @@ def health(directory):
         if (reply.status == 200 and reply.read(16) == b"ready\n"
             and reply.getheader("X-Gemini-Bridge-Enforcement") == "v1"
             and reply.getheader("X-Gemini-Bridge-Catalog") == runtime["origin"]):
-            return runtime["origin"], {"port": runtime["port"], "version": __version__,
+            return runtime["origin"], {"port": runtime["port"],
                                        "origin": runtime["origin"]}
     except (OSError, http.client.HTTPException):
         pass

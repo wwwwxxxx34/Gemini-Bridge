@@ -10,7 +10,6 @@ await import("./tests/consent.mjs");
 await import("./tests/notes.mjs");
 await import("./tests/sessions.mjs");
 await import("./tests/banner.mjs");
-await import("./tests/updates.mjs");
 await import("./tests/activation.mjs");
 await import("./tests/locales.mjs");
 await import("./tests/files.mjs");

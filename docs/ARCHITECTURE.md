@@ -15,7 +15,7 @@
 | 灵动岛、停靠、飞行 | overlay_bar、overlay_shuttle、island_motion.js | island、approvals |
 | 轮次、进度、通知 | turn_progress.js、overlay_progress、入口内 updateBackgroundCompletionTracker | progress、timeline、completion、extension/test_notifications.mjs |
 | 文件卡、路径定位 | overlay_files、overlay_web_cards | files、regressions |
-| 版本提醒、文案、图标 | overlay_updates、overlay_helpers、overlay_metadata、overlay_icons、locales/ | updates、locales |
+| 文案、图标 | overlay_helpers、overlay_metadata、overlay_icons、locales/ | locales |
 | 页内视觉、玻璃镜片 | overlay_styles 按顺序组合 overlay_css_base、approval、drawer、island、extras；overlay_page_styles 处理页面注入样式；qyin_glass.js | island、regressions；另见 [玻璃效果](GLASS.md) |
 | 侧栏、桌面 WebView | index.html、panel.js、renderers.js、style.css、desktop_drawer.js | basics、notes、regressions |
 | 打包或安装缺失文件 | extension/runtime_assets.mjs、extension/sync_assets.mjs | assets |
@@ -46,9 +46,10 @@
 
 ## 上游同步与合规边界
 
-本仓库持续从 `upstream` 选择性移植安全与稳定性修复（`Port upstream ...`），维护时应尽量保持现有文件组织稳定，避免无必要的大规模重命名或拆分，以降低后续移植冲突：
+本仓库已与上游主分支切割并独立演进，当前已完成与上游 **`v0.3.0`** 的功能同步（同步基线：`0.3.0`）。维护时应尽量保持现有文件组织稳定，避免无必要的大规模重命名或拆分，以降低后续按需移植补丁的冲突：
 
 - **保留的本仓库定制**：前端 `overlay_*.js` 拆分与 `runtime_assets.mjs` 同步机制、Qyin Liquid Glass 视觉（见 [玻璃效果](GLASS.md)）、移除信任组改为按工作区独立授权、移除会话命名改为全局/工作区自定义提示词、自适应 UTF-8 分页与命令输出游标分页。
+- **版本策略（已去版本化）**：已彻底移除运行时版本号展示、在线 GitHub 更新检查、CLI `--version`、Native Host `service.version` 与插件版本上限校验；仅在浏览器清单（`extension/manifest.*.json`）和 Python 打包配置（`pyproject.toml`）中保留规范必需的固定占位版本号 `1.0.0`。
 - **刻意不合入的上游项**：不引入上游 `relay/` 服务及升级横幅、不恢复会话标题自动命名、不采用上游桌面端二级菜单重构，保持 MIT 许可。
 - **账号与平台合规红线（不可放宽）**：仅使用官方远程 MCP 协议；*Auto-skip web consent* 保持默认关闭且需显式确认；绝不自动代发聊天消息或绕过登录/认证；`agent_cli_adapters.py` 的 `ADAPTERS` 保持空元组，不内置第三方 agent-to-agent 自动调度。
 

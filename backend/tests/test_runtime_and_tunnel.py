@@ -1,11 +1,10 @@
-"""Regression tests for plugin pins, Win32 ctypes safety, tunnels, Desktop UI, runtimes, and macOS reveal."""
+"""Regression tests for Win32 ctypes safety, tunnels, Desktop UI, runtimes, and macOS reveal."""
 
 from __future__ import annotations
 
 import asyncio
 import ctypes
 from ctypes import wintypes
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -31,51 +30,6 @@ from gemini_bridge.settings import read_json
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-
-
-def _load_check_module():
-    spec = importlib.util.spec_from_file_location("gemini_bridge_scripts_check", REPO_ROOT / "scripts" / "check.py")
-    assert spec is not None and spec.loader is not None
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-class PluginVersionPinTests(unittest.TestCase):
-    def test_repo_plugin_pins_match_backend_version(self):
-        check_mod = _load_check_module()
-        check_mod.check_plugin_version_pins(REPO_ROOT)
-
-    def test_check_rejects_stale_or_missing_plugin_pin(self):
-        check_mod = _load_check_module()
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "backend").mkdir()
-            (root / "backend" / "pyproject.toml").write_text(
-                '[project]\nname = "gemini-bridge"\nversion = "0.2.2"\n',
-                encoding="utf-8",
-            )
-            plugin_dir = root / "plugins" / "demo"
-            plugin_dir.mkdir(parents=True)
-            (plugin_dir / "pyproject.toml").write_text(
-                '[project]\nname = "gemini-bridge-demo"\ndependencies = ["gemini-bridge>=0.1,<0.2"]\n',
-                encoding="utf-8",
-            )
-            with self.assertRaisesRegex(ValueError, "incompatible with backend version"):
-                check_mod.check_plugin_version_pins(root)
-
-            (plugin_dir / "pyproject.toml").write_text(
-                '[project]\nname = "gemini-bridge-demo"\ndependencies = ["Pillow>=11,<13"]\n',
-                encoding="utf-8",
-            )
-            with self.assertRaisesRegex(ValueError, "missing a gemini-bridge dependency pin"):
-                check_mod.check_plugin_version_pins(root)
-
-            (plugin_dir / "pyproject.toml").write_text(
-                '[project]\nname = "gemini-bridge-demo"\ndependencies = ["gemini-bridge>=0.2,<0.3"]\n',
-                encoding="utf-8",
-            )
-            check_mod.check_plugin_version_pins(root)
 
 
 class Win32CtypesSafetyTests(unittest.TestCase):
@@ -790,7 +744,7 @@ class InstallScriptsTests(unittest.TestCase):
     def test_install_ps1_has_exe_self_check_and_cmd_fallback(self):
         text = (REPO_ROOT / "scripts" / "install.ps1").read_text(encoding="utf-8")
         self.assertIn("gemini-bridge.cmd", text)
-        self.assertIn("--version", text)
+        self.assertIn("--help", text)
         self.assertIn("-m gemini_bridge.cli", text)
 
     def test_bootstrap_sh_resolve_latest_tag_supports_wget(self):

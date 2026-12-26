@@ -246,7 +246,6 @@ assemble_chromium_extension_from_source() {
         overlay_helpers.js
         overlay_progress.js
         overlay_shuttle.js
-        overlay_updates.js
         overlay_web_cards.js
         overlay_workspace.js
         overlay_styles.js

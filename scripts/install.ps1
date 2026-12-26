@@ -113,7 +113,6 @@ if ($Desktop) {
         'overlay_helpers.js',
         'overlay_progress.js',
         'overlay_shuttle.js',
-        'overlay_updates.js',
         'overlay_web_cards.js',
         'overlay_workspace.js',
         'overlay_styles.js',
@@ -171,7 +170,7 @@ $exposedCli = $cliBridgeExe
 Copy-Item -LiteralPath $bridge -Destination $cliBridgeExe -Force
 $exeSelfCheckOk = $false
 try {
-    & $cliBridgeExe --version *> $null
+    & $cliBridgeExe --help *> $null
     if ($LASTEXITCODE -eq 0) { $exeSelfCheckOk = $true }
 } catch {
     $exeSelfCheckOk = $false

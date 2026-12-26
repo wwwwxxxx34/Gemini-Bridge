@@ -12,7 +12,7 @@ import { isExtensionContextInvalidated } from "./overlay_web_cards.js";
 
 export function createDrawer({
   transport, desktop, state, defaultConnectorName, effectiveConnectorName, setConnectorName,
-  renderUpdateBannerNode, renderVersionFooterNode, showToast, setSkipWebConsent,
+  showToast, setSkipWebConsent,
   setReplaceNativeSteps, closeDrawerWithSmoothIsland, openOrToggleDrawer, canAddWorkspace,
   canRemoveWorkspace, openWorkspaceAddForm, applyDriveRoots, confirmRemoveWorkspace,
   syncPolicySelection, submitEnqueueNote, submitCancelNote, currentChatPath, currentChatSession,
@@ -343,8 +343,6 @@ export function createDrawer({
     } else if (!dash) {
       body.append(el("div", { class: "gb-empty", text: tr("overlay.loading") }));
     } else if (isSettings) {
-      const updateBanner = renderUpdateBannerNode();
-      if (updateBanner) body.append(updateBanner);
       const notInstalled = dash.enforcement !== "active";
       if (dash.service?.state !== "ready") {
         body.append(renderSetupGuideContent());
@@ -1026,7 +1024,6 @@ export function createDrawer({
       if (!transport.managed && (state.moreSettingsOpen || !dash.projects?.length || !svcReady)) {
         body.append(desktopLinkSettings(dash));
       }
-      body.append(renderVersionFooterNode());
     } else if (isNotes) {
       const notes = Array.isArray(dash.ownerNotes) ? dash.ownerNotes : [];
       const connections = Array.isArray(dash.connections) ? dash.connections : [];

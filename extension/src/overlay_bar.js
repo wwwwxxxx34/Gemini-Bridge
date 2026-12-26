@@ -8,7 +8,7 @@ import { isExtensionContextInvalidated } from "./overlay_web_cards.js";
 
 export function createBar({
   transport, desktop, toolbarOnly, state, effectiveConnectorName, bottomRoot, particleLayer,
-  setIslandExpanded, hasPendingUpdateBanner, showToast, openOrToggleDrawer,
+  setIslandExpanded, showToast, openOrToggleDrawer,
   fillCurrentChatTicket, isConnectorActiveNow, syncNoteCountDisplay, triggerActivateConnector,
   canAddWorkspace, shuttleState, syncAnchors, activeApprovals, submitStopCall, currentChatPath,
   currentChatSession, renderTop, getActiveMcpSignal, renderAll, live,
@@ -364,11 +364,6 @@ export function createBar({
         settingsLabel = tr("overlay.addWorkspaceBtn");
         settingsTitle = tr("overlay.barAddFirstWsTitle");
       }
-      const hasUpdateDot = hasPendingUpdateBanner();
-      if (hasUpdateDot) {
-        const latestLabel = state.updateInfo?.latestTag || `v${state.updateInfo?.latestVersion}`;
-        settingsTitle = tr("overlay.barUpdateSuffix", { title: settingsTitle, tag: latestLabel });
-      }
       const settingsBtn = el(
         "button",
         {
@@ -377,14 +372,12 @@ export function createBar({
           "data-action": "open-settings",
           "data-active": String(state.drawerTab === "settings"),
           "data-tone": settingsTone,
-          "data-has-update": hasUpdateDot ? "true" : null,
           title: settingsTitle,
           "aria-label": settingsTitle,
         },
         [
           svgIcon(settingsIcon, 13),
           el("span", { class: "gb-bar-btn-text-cap", text: settingsLabel }),
-          hasUpdateDot ? el("span", { class: "gb-update-dot", "aria-hidden": "true" }) : null,
         ]
       );
       settingsBtn.addEventListener("click", () => openOrToggleDrawer("settings"));

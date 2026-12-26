@@ -33,7 +33,6 @@
 {
   "service": {
     "state": "ready",
-    "version": "0.2.8",
     "port": 47645,
     "origin": "https://example.trycloudflare.com"
   },

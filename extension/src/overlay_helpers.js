@@ -39,30 +39,6 @@ function connectionNameForm(connection, tr, save, done, prompt = false) {
   return form;
 }
 
-function compareReleaseVersions(a, b) {
-  const parse = (raw) => {
-    const cleaned = String(raw ?? "").trim().replace(/^v/i, "");
-    const m = cleaned.match(/^(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?/);
-    if (!m) return null;
-    return {
-      major: Number(m[1] || 0),
-      minor: Number(m[2] || 0),
-      patch: Number(m[3] || 0),
-      pre: m[4] || "",
-    };
-  };
-  const pa = parse(a);
-  const pb = parse(b);
-  if (!pa || !pb) return 0;
-  for (const key of ["major", "minor", "patch"]) {
-    if (pa[key] !== pb[key]) return pa[key] > pb[key] ? 1 : -1;
-  }
-  if (!pa.pre && !pb.pre) return 0;
-  if (!pa.pre) return 1;
-  if (!pb.pre) return -1;
-  return pa.pre === pb.pre ? 0 : pa.pre > pb.pre ? 1 : -1;
-}
-
 function sanitizeCommandPrefixes(list) {
   if (!Array.isArray(list)) return [];
   const seen = new Set();
@@ -157,6 +133,6 @@ function summarizeDiff(diffText) {
 }
 
 export {
-  connectionNameForm, compareReleaseVersions, sanitizeCommandPrefixes, supportsCommandPolicy,
+  connectionNameForm, sanitizeCommandPrefixes, supportsCommandPolicy,
   normalizePolicy, summarizeDiff,
 };

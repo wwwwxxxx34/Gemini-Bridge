@@ -46,7 +46,6 @@
   const REPLACE_NATIVE_STEPS_KEY = "gemini_bridge_replace_native_steps_v1";
   const CONNECTION_ID_KEY = "gemini_bridge_preferred_connection_id";
   const CONNECTOR_NAME_KEY = "gemini_bridge_connector_name";
-  const DISMISSED_UPDATE_KEY = "gemini_bridge_dismissed_update_v1";
 
   function storageGetRaw(key, fallback) {
     const area = ext?.storage?.local;
@@ -105,7 +104,6 @@
   const transport = {
     mode: "extension",
     extensionId: ext.runtime.id || "",
-    extensionVersion: ext.runtime.getManifest?.()?.version || "",
     browserKind: globalThis.location?.protocol === "https:" && !globalThis.browser ? "chromium" : "firefox",
     iconUrl: ext.runtime.getURL("icons/icon.svg"),
     defaultConnectorName: "Gemini Bridge",
@@ -154,13 +152,10 @@
       sendOp("session.ticket", { cid, path, lookupOnly, ...(draftToken ? {draftToken} : {}) }),
     setSessionMode: (cid, path, mode) => sendOp("session.mode", { cid, path, mode }),
     setSessionProject: (cid, path, project) => sendOp("session.project", { cid, path, project }),
-    checkUpdate: (force = false) => sendOp("update.check", { force: Boolean(force) }),
     notifyCompletion: ({ title, message }) => sendOp("notify.completion", { title, message }),
     completionNotificationsEnabled: completionNotificationsEnabled === true,
     setCompletionNotifications: (enabled) => ext.storage.local.set({ [NOTIFY_KEY]: enabled }),
     onCompletionNotificationsChange: (listener) => storageOnChangeRaw(NOTIFY_KEY, listener),
-    getDismissedUpdateVersion: () => storageGetRaw(DISMISSED_UPDATE_KEY, "").then((v) => String(v ?? "").trim()),
-    setDismissedUpdateVersion: (value) => storageSetRaw(DISMISSED_UPDATE_KEY, String(value ?? "").trim()),
     openSidebar: () => sendOp("sidebar.open").catch(() => ({ opened: false })),
     setConnectionName: (cid, name) => sendOp("connections.name", { cid, name }),
     setDesktopSecretUrl: (enabled) => sendOp("prefs.setDesktopSecretUrl", { enabled }),

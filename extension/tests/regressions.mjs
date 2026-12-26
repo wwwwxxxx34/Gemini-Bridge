@@ -471,7 +471,7 @@ makeDoc();
     assert.ok(panelSrc.includes("info?.tunnelWarning"), "panel.js 应渲染 desktop tunnelWarning 横幅");
     assert.ok(panelSrc.includes("if (document.hidden || state.loading) return;"), "panel.js ensureRunningPoll 应守卫 document.hidden 与 state.loading");
     const previewSrc = fs.readFileSync(path.join(srcDir, "preview.js"), "utf8");
-    for (const stub of ["removeWorkspace", "stopCall", "chatTicket", "resolveFileCard", "revealFileCard", "setLanguage", "checkUpdate"]) {
+    for (const stub of ["removeWorkspace", "stopCall", "chatTicket", "resolveFileCard", "revealFileCard", "setLanguage"]) {
       assert.ok(previewSrc.includes(`${stub}:`), `preview.js 应包含 ${stub} transport stub`);
     }
     const previewHtml = fs.readFileSync(path.join(srcDir, "preview.html"), "utf8");

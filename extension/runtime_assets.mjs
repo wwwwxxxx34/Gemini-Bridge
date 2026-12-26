@@ -8,7 +8,7 @@ const overlay = [
   ...[
     "approvals", "bar", "connectors", "consent", "controls", "drawer", "files",
     "icons", "metadata", "page", "actions", "helpers", "progress", "shuttle",
-    "updates", "web_cards", "workspace", "styles", "page_styles", "css_base",
+    "web_cards", "workspace", "styles", "page_styles", "css_base",
     "css_approval", "css_drawer", "css_island", "css_extras",
   ].map(name => "overlay_" + name + ".js"),
 ];

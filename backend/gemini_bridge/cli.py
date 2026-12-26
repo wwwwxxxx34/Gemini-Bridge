@@ -19,7 +19,6 @@ import threading
 import time
 from pathlib import Path
 
-from . import __version__
 from .i18n import t
 from .reply_cli import add_reply_arguments, submit_reply
 from .settings import port_number, read_json, state_dir, state_lock, validate_origin, write_json
@@ -863,7 +862,6 @@ def terminate(_signal, _frame):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="gemini-bridge")
-    parser.add_argument("--version", action="version", version=__version__)
     commands = parser.add_subparsers(dest="command", required=True)
     reply = commands.add_parser("reply", help="Send a local agent report to the dispatching chat")
     add_reply_arguments(reply)
