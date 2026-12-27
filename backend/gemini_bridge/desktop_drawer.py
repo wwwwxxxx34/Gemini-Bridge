@@ -180,6 +180,18 @@ class DrawerHost:
         except Exception:
             dwm_ok = False
         if not dwm_ok:
+            # On Win10, disable DWM non-client rendering so DWM does not draw a 1px rectangular
+            # frame/shadow outside the GDI SetWindowRgn rounded cutout.
+            try:
+                disabled = ctypes.c_int(1)
+                dwm.DwmSetWindowAttribute(
+                    ctypes.c_void_p(hwnd), 2, ctypes.byref(disabled), ctypes.sizeof(disabled)
+                )
+                dwm.DwmSetWindowAttribute(
+                    ctypes.c_void_p(hwnd), 3, ctypes.byref(disabled), ctypes.sizeof(disabled)
+                )
+            except Exception:
+                pass
             clip = (rect[2], rect[3], round(10 * scale))
             if clip != self.clip and round_window(hwnd, *clip):
                 self.clip = clip

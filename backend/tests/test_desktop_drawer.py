@@ -180,3 +180,23 @@ class DesktopDrawerTest(unittest.TestCase):
     def test_top_taskbar_on_left_monitor(self):
         rect = drawer_rect((-1280, 48, 0, 720), (-100, 10, -10, 38), 1, 400)
         self.assertEqual(rect, (-512, 56, 504, 400))
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows drawer")
+    def test_apply_rect_disables_dwm_nc_frame_on_win10_fallback(self):
+        host = DrawerHost(threading.Event())
+        attrs = []
+
+        def fake_set_attr(_hwnd, attr, _ptr, _size):
+            attrs.append(attr)
+            return -1 if attr == 33 else 0
+
+        fake_dwm = Mock()
+        fake_dwm.DwmSetWindowAttribute = fake_set_attr
+        with (
+            patch("win32gui.SetWindowPos"),
+            patch("gemini_bridge.desktop_drawer.ctypes.windll.dwmapi", fake_dwm),
+            patch("gemini_bridge.desktop_drawer.round_window", return_value=True) as round_mock,
+        ):
+            host._apply_rect(99, (10, 20, 504, 240), 1.0)
+        self.assertEqual(attrs, [33, 2, 3])
+        round_mock.assert_called_once_with(99, 504, 240, 10)
