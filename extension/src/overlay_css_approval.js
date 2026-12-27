@@ -1,7 +1,7 @@
 import { orbitGradient } from "./overlay_css_base.js";
 
 export const APPROVAL_CSS = `/* ========================================================
- * 1. 精致待审批卡（陶土色 / 珊瑚红流光旋转光晕 + 丝滑边框）
+ * 1. 精致待审批卡（钴蓝 / 珊瑚红流光旋转光晕 + 丝滑边框）
  * ======================================================== */
 .gb-approval {
   --orbit-dur: 5.6s;
@@ -81,7 +81,7 @@ export const APPROVAL_CSS = `/* ================================================
 @media (prefers-reduced-motion: reduce) {
   .gb-approval-orbit {
     animation: none;
-    background: color-mix(in srgb, var(--accent) 42%, transparent);
+    background: color-mix(in srgb, var(--cobalt) 42%, transparent);
   }
   .gb-approval[data-risk="high"] .gb-approval-orbit {
     background: color-mix(in srgb, var(--danger) 46%, transparent);
@@ -111,8 +111,8 @@ export const APPROVAL_CSS = `/* ================================================
   align-items: center;
   justify-content: center;
   flex: none;
-  background: var(--accent-soft);
-  color: var(--accent-ink);
+  background: var(--cobalt-soft);
+  color: var(--cobalt-ink);
 }
 .gb-icon-badge[data-tone="auto"] { background: var(--auto-soft); color: var(--auto-ink); }
 .gb-icon-badge[data-tone="danger"] { background: var(--danger-soft); color: var(--danger); }
@@ -179,7 +179,7 @@ export const APPROVAL_CSS = `/* ================================================
   color: var(--ink-sec);
   white-space: nowrap;
 }
-.gb-chip[data-tone="cobalt"] { background: var(--accent-soft); color: var(--accent-ink); }
+.gb-chip[data-tone="cobalt"] { background: var(--cobalt-soft); color: var(--cobalt-ink); }
 .gb-chip[data-tone="ok"] { background: var(--ok-soft); color: var(--ok); }
 .gb-chip[data-tone="warn"] { background: var(--warn-soft); color: var(--warn); }
 .gb-chip[data-tone="auto"] { background: var(--auto-soft); color: var(--auto-ink); }
@@ -195,15 +195,9 @@ export const APPROVAL_CSS = `/* ================================================
 
 .gb-cmd-box {
   position: relative;
-  background: #0e1015;
-  --ink: #eef1f8;
-  --ink-muted: #8e97aa;
-  --code-accent: #9cc0ff;
-  --danger: #f48c84;
-  --accent-ink: #8ab4f8;
-  --ink-sec: #b7bfd0;
+  background: var(--bg-deep);
   border: 1px solid var(--border);
-  border-left: 2.5px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  border-left: 2.5px solid color-mix(in srgb, var(--cobalt) 70%, transparent);
   border-radius: 11px;
   padding: 8px 12px;
   margin-bottom: 10px;
@@ -234,7 +228,7 @@ export const APPROVAL_CSS = `/* ================================================
   line-height: 1.5;
 }
 .gb-cmd-prompt {
-  color: var(--accent-ink);
+  color: var(--cobalt-ink);
   font-weight: 650;
   user-select: none;
   flex: none;
@@ -336,8 +330,8 @@ export const APPROVAL_CSS = `/* ================================================
   align-items: center;
   justify-content: center;
   gap: 5px;
-  height: 32px;
-  border-radius: 8px;
+  height: 30px;
+  border-radius: 999px;
   font-size: 12.5px;
   line-height: 1;
   transition: transform 0.1s ease, filter 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
@@ -352,16 +346,14 @@ export const APPROVAL_CSS = `/* ================================================
 .gb-btn-primary {
   padding: 0 16px;
   border: 0;
-  background: linear-gradient(180deg, #4b80ff 0%, #3164e3 100%);
+  background: var(--cobalt-grad);
   color: #ffffff;
   font-weight: 580;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 12px -4px rgba(51, 103, 232, 0.48);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 12px -4px rgba(51, 103, 232, 0.55);
 }
 .gb-btn-primary:hover:not(:disabled) {
-  background: linear-gradient(180deg, #5a8bff 0%, #3d70f0 100%);
-}
-.gb-btn-primary:active:not(:disabled) {
-  background: var(--accent-hover);
+  background: var(--cobalt-hover);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 16px -4px rgba(51, 103, 232, 0.65);
 }
 
 .gb-btn-tonal {
@@ -371,7 +363,7 @@ export const APPROVAL_CSS = `/* ================================================
   color: var(--ink);
   font-weight: 520;
 }
-.gb-btn-tonal:hover:not(:disabled) { background: var(--bg-hover); border-color: var(--border-strong); }
+.gb-btn-tonal:hover:not(:disabled) { background: var(--bg-hover); border-color: rgba(255, 255, 255, 0.22); }
 
 /* 极简分裂放行按钮：左半直接放行，右半小箭头切换「允许同类」↔「允许所有命令」 */
 .gb-split-wrap {
@@ -393,7 +385,7 @@ export const APPROVAL_CSS = `/* ================================================
   border-color: rgba(255, 255, 255, 0.24);
 }
 .gb-root[data-theme="light"] .gb-split-btn:hover {
-  border-color: rgba(15, 23, 42, 0.24);
+  border-color: rgba(18, 22, 31, 0.24);
 }
 .gb-split-main,
 .gb-split-caret {
@@ -448,7 +440,7 @@ export const APPROVAL_CSS = `/* ================================================
   animation: gb-enter 0.14s ease both;
 }
 .gb-root[data-theme="light"] .gb-split-menu {
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+  box-shadow: 0 12px 28px rgba(18, 22, 31, 0.16);
 }
 .gb-split-opt {
   display: flex;
@@ -468,7 +460,7 @@ export const APPROVAL_CSS = `/* ================================================
   background: var(--bg-elev);
 }
 .gb-split-opt[aria-checked="true"] {
-  background: var(--accent-soft);
+  background: var(--cobalt-soft);
 }
 .gb-split-opt-body {
   display: flex;
@@ -482,7 +474,7 @@ export const APPROVAL_CSS = `/* ================================================
   color: var(--ink);
 }
 .gb-split-opt[aria-checked="true"] .gb-split-opt-title {
-  color: var(--accent-ink);
+  color: var(--cobalt-ink);
 }
 .gb-split-opt-hint {
   font-size: 10.5px;
@@ -491,7 +483,7 @@ export const APPROVAL_CSS = `/* ================================================
 }
 .gb-split-check {
   font-size: 11px;
-  color: var(--accent-ink);
+  color: var(--cobalt-ink);
   font-weight: 650;
   padding-top: 1px;
   flex: none;
@@ -515,8 +507,8 @@ export const APPROVAL_CSS = `/* ================================================
   gap: 4px;
   padding: 2px 7px 2px 8px;
   border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent-ink);
+  background: var(--cobalt-soft);
+  color: var(--cobalt-ink);
   font-family: var(--mono);
   font-size: 11px;
   line-height: 1.3;

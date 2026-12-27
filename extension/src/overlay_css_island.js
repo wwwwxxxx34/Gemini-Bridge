@@ -33,7 +33,7 @@ export const ISLAND_CSS = `/* ==================================================
   clip-path: var(--gb-outline);
 }
 .gb-bar-shell[data-liquid]:has(.gb-bar[data-island="true"])::before {
-  background: #111319;
+  background: #090a0e;
 }
 .gb-root[data-theme="light"] .gb-bar-shell[data-liquid]::before {
   background: white;
@@ -95,11 +95,11 @@ export const ISLAND_CSS = `/* ==================================================
   animation: none;
   background: linear-gradient(
     90deg,
-    rgba(66, 133, 244, 0.24) 0%,
+    rgba(62, 118, 255, 0.24) 0%,
     rgba(104, 162, 255, 0.68) 32%,
-    rgba(168, 208, 255, 0.86) 50%,
+    rgba(168, 208, 255, 0.84) 50%,
     rgba(104, 162, 255, 0.68) 68%,
-    rgba(66, 133, 244, 0.24) 100%
+    rgba(62, 118, 255, 0.24) 100%
   );
 }
 .gb-bar-shell[data-glow-paused="true"][data-risk="high"] .gb-bar-orbit {
@@ -157,15 +157,15 @@ export const ISLAND_CSS = `/* ==================================================
 }
 
 @keyframes gb-live-pulse {
-  0% { box-shadow: 0 0 0 0 rgba(66, 133, 244, 0.65); }
-  70% { box-shadow: 0 0 0 5px rgba(66, 133, 244, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(66, 133, 244, 0); }
+  0% { box-shadow: 0 0 0 0 rgba(104, 162, 255, 0.65); }
+  70% { box-shadow: 0 0 0 5px rgba(104, 162, 255, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(104, 162, 255, 0); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .gb-bar-orbit {
     animation: none;
-    background: color-mix(in srgb, var(--accent) 44%, transparent);
+    background: color-mix(in srgb, var(--cobalt) 44%, transparent);
   }
   .gb-bar-shell[data-risk="high"] .gb-bar-orbit {
     background: color-mix(in srgb, var(--danger) 48%, transparent);
@@ -182,7 +182,7 @@ export const ISLAND_CSS = `/* ==================================================
   border-radius: 999px;
   background: var(--bg);
   border: 1px solid var(--border-strong);
-  box-shadow: 0 0 18px -8px rgba(66, 133, 244, 0.2), var(--shadow-bar);
+  box-shadow: 0 0 18px -8px rgba(75, 128, 255, 0.16), var(--shadow-bar);
   font-size: 11.5px;
   color: var(--ink-sec);
   white-space: nowrap;
@@ -294,7 +294,7 @@ export const ISLAND_CSS = `/* ==================================================
   height: 6px;
   border-radius: 50%;
   flex: none;
-  background: var(--accent);
+  background: var(--cobalt);
   animation: gb-live-pulse 1.5s ease-out infinite;
 }
 
@@ -335,17 +335,17 @@ export const ISLAND_CSS = `/* ==================================================
 
 /* 顶部灵动岛形态（首页停泊）：同节点单结构，紧凑态与展开态通过外框宽 + 内部抽屉区双向对称过渡 */
 .gb-bar[data-island="true"] {
-  --island-border: rgba(218, 228, 255, 0.24);
+  --island-border: rgba(255, 255, 255, 0.26);
   justify-content: flex-start;
-  background: #111319;
+  background: #090a0e;
   border-color: var(--island-border);
   padding: 5px 10px 5px 14px;
   gap: 0;
-  box-shadow: 0 2px 10px rgba(5, 10, 24, 0.4);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.36);
 }
 
 .gb-root[data-theme="light"] .gb-bar[data-island="true"] {
-  --island-border: rgba(15, 23, 42, 0.22);
+  --island-border: rgba(15, 23, 42, 0.24);
   background: #ffffff;
   border-color: var(--island-border);
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1);
@@ -388,12 +388,12 @@ export const ISLAND_CSS = `/* ==================================================
   cursor: pointer;
 }
 .gb-bar[data-island="true"][data-island-compact="true"]:hover {
-  background: #161923;
-  border-color: rgba(218, 228, 255, 0.42);
+  background: #101219;
+  border-color: rgba(255, 255, 255, 0.42);
 }
 .gb-root[data-theme="light"] .gb-bar[data-island="true"][data-island-compact="true"]:hover {
-  background: #f7f9fc;
-  border-color: rgba(15, 23, 42, 0.36);
+  background: #f8fafd;
+  border-color: rgba(15, 23, 42, 0.38);
 }
 .gb-bar[data-island="true"][data-island-compact="true"] .gb-island-extra {
   opacity: 0;
@@ -530,12 +530,12 @@ export const ISLAND_CSS = `/* ==================================================
 }
 .gb-dot[data-s="waiting"] { background: var(--warn); }
 .gb-dot[data-s="calling"] {
-  background: var(--accent);
+  background: var(--cobalt);
   animation: gb-live-pulse 1.5s ease-out infinite;
 }
 .gb-dot[data-s="calling-paused"] {
-  background: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+  background: var(--cobalt);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cobalt) 22%, transparent);
 }
 .gb-dot[data-s="calling-high"] {
   background: var(--danger);
@@ -551,11 +551,11 @@ export const ISLAND_CSS = `/* ==================================================
 @keyframes gb-dot-absorb {
   0% {
     transform: scale(1);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 32%, transparent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--cobalt) 32%, transparent);
   }
   42% {
     transform: scale(1.65);
-    box-shadow: 0 0 12px 3px color-mix(in srgb, var(--accent) 72%, transparent);
+    box-shadow: 0 0 12px 3px color-mix(in srgb, var(--cobalt) 72%, transparent);
   }
   100% {
     transform: scale(1);
@@ -606,9 +606,9 @@ export const ISLAND_CSS = `/* ==================================================
 }
 @keyframes gb-act-btn-morph {
   0%, 36% {
-    background: var(--accent-soft);
-    border-color: color-mix(in srgb, var(--accent) 30%, transparent);
-    color: var(--accent-ink);
+    background: var(--cobalt-soft);
+    border-color: color-mix(in srgb, var(--cobalt) 30%, transparent);
+    color: var(--cobalt-ink);
   }
   64%, 100% {
     background: var(--ok-soft);
@@ -635,7 +635,7 @@ export const ISLAND_CSS = `/* ==================================================
   pointer-events: none;
 }
 .gb-act-plug {
-  color: var(--accent-ink);
+  color: var(--cobalt-ink);
   animation: gb-act-plug-spin 1150ms cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 @keyframes gb-act-plug-spin {
@@ -648,17 +648,17 @@ export const ISLAND_CSS = `/* ==================================================
   height: 6px;
   margin: auto;
   border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 60%, transparent);
+  background: var(--cobalt);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--cobalt) 60%, transparent);
   animation: gb-act-dot-morph 1150ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @keyframes gb-act-dot-morph {
-  0%, 18% { opacity: 0; transform: scale(0.2); background: var(--accent); }
+  0%, 18% { opacity: 0; transform: scale(0.2); background: var(--cobalt); }
   36% {
     opacity: 1;
     transform: scale(1.15);
-    background: var(--accent);
-    box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 65%, transparent);
+    background: var(--cobalt);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--cobalt) 65%, transparent);
   }
   58% {
     opacity: 1;
@@ -705,8 +705,8 @@ export const ISLAND_CSS = `/* ==================================================
   left: 0;
   top: 0;
   border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 7px color-mix(in srgb, var(--accent) 85%, transparent);
+  background: var(--cobalt);
+  box-shadow: 0 0 7px color-mix(in srgb, var(--cobalt) 85%, transparent);
   will-change: transform, opacity;
   animation: gb-particle-fly var(--dur, 580ms) cubic-bezier(0.32, 0.08, 0.24, 1) var(--delay, 0ms) forwards;
 }
@@ -756,13 +756,13 @@ export const ISLAND_CSS = `/* ==================================================
   color: var(--ink);
 }
 .gb-bar-btn[data-tone="cobalt"] {
-  background: var(--accent-soft);
-  border-color: color-mix(in srgb, var(--accent) 26%, transparent);
-  color: var(--accent-ink);
+  background: var(--cobalt-soft);
+  border-color: color-mix(in srgb, var(--cobalt) 26%, transparent);
+  color: var(--cobalt-ink);
   font-weight: 580;
 }
 .gb-bar-btn[data-tone="cobalt"]:hover {
-  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  background: color-mix(in srgb, var(--cobalt) 24%, transparent);
 }
 .gb-bar-btn[data-tone="warn"] {
   background: var(--warn-soft);
@@ -799,7 +799,7 @@ export const ISLAND_CSS = `/* ==================================================
   align-self: center;
   padding: 13px 15px;
   border-radius: 16px;
-  background: var(--bg);
+  background: var(--bg-grad);
   border: 1px solid var(--border-strong);
   box-shadow: var(--inner-highlight), var(--shadow);
   display: flex;
@@ -839,16 +839,16 @@ export const ISLAND_CSS = `/* ==================================================
   height: 30px;
   padding: 0 12px;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border-strong));
-  background: var(--accent-soft);
-  color: var(--accent-ink);
+  border: 1px solid color-mix(in srgb, var(--cobalt) 34%, var(--border-strong));
+  background: var(--cobalt-soft);
+  color: var(--cobalt-ink);
   font-size: 12px;
   font-weight: 560;
   transition: background-color 0.14s ease, border-color 0.14s ease;
 }
 .gb-connector-chip:hover {
-  background: color-mix(in srgb, var(--accent) 24%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--cobalt) 24%, transparent);
+  border-color: color-mix(in srgb, var(--cobalt) 55%, transparent);
 }
 .gb-connector-inline-form {
   display: flex;

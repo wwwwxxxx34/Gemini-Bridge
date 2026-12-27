@@ -226,7 +226,6 @@ assemble_chromium_extension_from_source() {
         bridge_overlay.js
         turn_progress.js
         island_motion.js
-        qyin_glass.js
         consent_detector.js
         i18n.js
         locales/en.js

@@ -8,12 +8,14 @@ from gemini_bridge.taskbar import (
     ChipRoll,
     Peek,
     TaskbarButton,
+    _disable_dwm_frame,
     chip_dot,
     chip_label,
     draw_chip,
     fold,
     service_issue,
     taskbar_reader,
+    window_covers_monitor,
 )
 
 
@@ -507,3 +509,84 @@ class TaskbarTest(unittest.TestCase):
         result = self._run_repeater_reader(repeater, [], tray_left=2247, forbid_child_walk=True)
         self.assertIsNotNone(result)
         self.assertEqual(result[-1], 759)
+
+    def test_window_covers_monitor_hides_for_zoomed_browser_fullscreen_only(self):
+        import ctypes
+
+        monitor = (0, 0, 1920, 1080)
+        bar = 100
+        browser = 200
+        desktop = 300
+        pill = 400
+
+        def make_dwm(rect, hr=0):
+            def get_attr(_hwnd, attr, out_ptr, _size):
+                self.assertEqual(attr.value, 9)
+                if hr == 0:
+                    target = ctypes.cast(out_ptr, ctypes.POINTER(ctypes.c_long * 4)).contents
+                    for i, v in enumerate(rect):
+                        target[i] = v
+                return hr
+
+            return SimpleNamespace(DwmGetWindowAttribute=get_attr)
+
+        gui = SimpleNamespace(
+            GetClassName=lambda h: "Progman" if h == desktop else "Chrome_WidgetWin_1",
+            GetWindowRect=lambda _h: (-8, -8, 1928, 1048),
+        )
+        zoomed_user = SimpleNamespace(IsZoomed=lambda _h: 1)
+
+        # Maximized browser in HTML5 video fullscreen (Bilibili/YouTube): IsZoomed=True, covers full monitor.
+        self.assertTrue(
+            window_covers_monitor(
+                browser, bar, monitor, gui=gui, user=zoomed_user, dwm=make_dwm((0, 0, 1920, 1080)), own_hwnds=(pill,)
+            )
+        )
+        # Normal maximized window: IsZoomed=True, visible frame stops above taskbar (1040 < 1080).
+        self.assertFalse(
+            window_covers_monitor(
+                browser, bar, monitor, gui=gui, user=zoomed_user, dwm=make_dwm((0, 0, 1920, 1040)), own_hwnds=(pill,)
+            )
+        )
+        # Desktop shell window and our own pill never count as fullscreen.
+        self.assertFalse(
+            window_covers_monitor(
+                desktop, bar, monitor, gui=gui, user=zoomed_user, dwm=make_dwm((0, 0, 1920, 1080)), own_hwnds=(pill,)
+            )
+        )
+        self.assertFalse(
+            window_covers_monitor(
+                pill, bar, monitor, gui=gui, user=zoomed_user, dwm=make_dwm((0, 0, 1920, 1080)), own_hwnds=(pill,)
+            )
+        )
+        # Fallback when DWM call fails: zoomed window stays visible, borderless fullscreen hides.
+        self.assertFalse(
+            window_covers_monitor(
+                browser, bar, monitor, gui=gui, user=zoomed_user, dwm=make_dwm((0, 0, 0, 0), hr=-1), own_hwnds=(pill,)
+            )
+        )
+        borderless_gui = SimpleNamespace(
+            GetClassName=lambda _h: "SDL_app",
+            GetWindowRect=lambda _h: (0, 0, 1920, 1080),
+        )
+        self.assertTrue(
+            window_covers_monitor(
+                browser,
+                bar,
+                monitor,
+                gui=borderless_gui,
+                user=SimpleNamespace(IsZoomed=lambda _h: 0),
+                dwm=make_dwm((0, 0, 0, 0), hr=-1),
+                own_hwnds=(pill,),
+            )
+        )
+
+    def test_disable_dwm_frame_sets_ncrendering_and_transitions_disabled(self):
+        calls = []
+
+        def set_attr(hwnd, attr, _val, size):
+            calls.append((hwnd.value, attr.value, size.value))
+            return 0
+
+        _disable_dwm_frame(1234, dwm=SimpleNamespace(DwmSetWindowAttribute=set_attr))
+        self.assertEqual(calls, [(1234, 2, 4), (1234, 3, 4)])

@@ -3,7 +3,7 @@ import fs from "node:fs";
 // Explicit allowlist: tests, mock fixtures and previews must stay out of packages.
 // Run node extension/sync_assets.mjs after changing it.
 const overlay = [
-  "bridge_overlay.js", "turn_progress.js", "island_motion.js", "qyin_glass.js",
+  "bridge_overlay.js", "turn_progress.js", "island_motion.js",
   "consent_detector.js", "i18n.js", "locales/en.js", "locales/zh-CN.js", "renderers.js",
   ...[
     "approvals", "bar", "connectors", "consent", "controls", "drawer", "files",

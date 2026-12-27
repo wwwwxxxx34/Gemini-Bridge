@@ -40,7 +40,7 @@ export function createApprovals({
     const shouldAnimateEnter = state.lastAnimatedApprovalId !== item.id;
     state.lastAnimatedApprovalId = item.id;
 
-    // 墙钟同步负 animation-delay，确保定时刷新重绘时陶土色旋转光晕丝滑连续不跳帧
+    // 墙钟同步负 animation-delay，确保定时刷新重绘时钴蓝旋转光晕丝滑连续不跳帧
     const durMs = item.status === "running" ? 3400 : 5600;
     const delayStr = `-${((performance.now() % durMs) / 1000).toFixed(3)}s`;
     const haloOrbit = el("div", { class: "gb-approval-orbit" });

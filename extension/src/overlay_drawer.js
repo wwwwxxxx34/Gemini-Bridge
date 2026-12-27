@@ -389,11 +389,6 @@ export function createDrawer({
         const effectivePolicy = state.policyBaseline || draft;
         const summary = describePolicySummary(effectivePolicy, project, installedPlugins);
         const simpleMode = summary.mode;
-        if (state.selectedConnectionId) {
-          const conn = dash.connections.find(c => c.id === state.selectedConnectionId);
-          body.append(el("div", { style: "font-size:12px;color:var(--ink-muted);overflow-wrap:anywhere",
-            text: (conn?.label || state.selectedConnectionId.slice(-8)) + (getLang() === "en" ? " · Independent mode" : " · 独立模式") }));
-        }
 
         if ((!desktop || currentChatSession(dash)) && dash?.capabilities?.sessionModes && typeof transport.setSessionMode === "function") {
           const curSess = currentChatSession(dash);
@@ -621,7 +616,12 @@ export function createDrawer({
             input.setAttribute("data-field", "connection-name");
             input.value = state.nameDrafts.get(current.id) ?? "";
             input.addEventListener("input", () => state.nameDrafts.set(current.id, input.value));
-            adv.append(el("div", { text: tr("connection.label") }), form);
+            adv.append(
+              el("div", { class: "gb-box", "data-section": "connection-name" }, [
+                el("h4", { class: "gb-box-title", text: tr("connection.label") }),
+                form,
+              ])
+            );
           }
 
           if (typeof transport.setCustomPrompt === "function") {

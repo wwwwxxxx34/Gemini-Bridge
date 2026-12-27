@@ -1,5 +1,4 @@
 // Overlay entry point: one isolated state and lifecycle per mount. See docs/ARCHITECTURE.md.
-import { mountGlass } from "./qyin_glass.js";
 import { scanGeminiConsentCards } from "./consent_detector.js";
 import { TurnProgressTracker } from "./turn_progress.js";
 import { getLang, loadCachedLangPref, onLangChange, syncLangFromDashboard, t as tr } from "./i18n.js";
@@ -383,8 +382,6 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
 
   topShadow.append(topStyle, topRoot);
   bottomShadow.append(bottomStyle, bottomRoot);
-  const disposeTopGlass = mountGlass(topRoot);
-  const disposeBottomGlass = mountGlass(bottomRoot);
 
   if (toolbarOnly && transport.moveAnchor) {
     // Screen coordinates remain stable as the host moves under the pointer.
@@ -2503,8 +2500,6 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
     for (const cardsEl of document.querySelectorAll('[data-gb-file-cards="1"]')) {
       cardsEl.remove();
     }
-    disposeTopGlass();
-    disposeBottomGlass();
     turnProgressTracker.destroy();
     clearInlineProgressCards();
     for (const hiddenEl of document.querySelectorAll("[data-gb-file-cards-hidden]")) {

@@ -465,6 +465,105 @@ class TunnelReliabilityTests(unittest.TestCase):
                 ctrl.stop()
             self.assertEqual(ctrl.status()["lifecycle"], "stopped")
 
+    def test_named_tunnel_skips_public_probe_and_never_suggests_tailscale(self):
+        old, new = MagicMock(), MagicMock()
+        old.poll.return_value = new.poll.return_value = None
+        origin = "https://fixed.example.com"
+        starts = []
+        second_started = threading.Event()
+
+        def create(token, fixed, port, **kwargs):
+            starts.append((token, fixed, port))
+            if len(starts) == 1:
+                return origin, old
+            second_started.set()
+            return origin, new
+
+        def run(directory, args, *, mode, on_ready, stop_event, origin_provider):
+            changed = threading.Event()
+            app = SimpleNamespace(switch=lambda url: changed.set())
+            service = SimpleNamespace(should_exit=False, started=True, config=SimpleNamespace(app=app))
+            url = origin_provider(args.port)
+            while not stop_event.is_set():
+                changed.clear()
+                on_ready(url, service, "/mcp/private", args.auth)
+                while not changed.wait(.01) and not stop_event.is_set():
+                    pass
+                url = origin_provider(args.port)
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(desktop_ui, "_monitor_tunnel") as monitor_mock,
+            patch.object(bridge_cli, "start_named_tunnel_process", side_effect=create),
+            patch.object(bridge_cli, "stop_tunnel_process") as stop_mock,
+            patch.object(bridge_cli, "run", side_effect=run),
+            patch.object(desktop_ui, "RETRY_DELAY", .02),
+        ):
+            ctrl = desktop_ui.ServiceController(Path(tmp))
+            try:
+                ctrl.start({
+                    "mode": "tunnel",
+                    "port": 47645,
+                    "origin": origin,
+                    "tunnelToken": "tok-123",
+                })
+                for _ in range(100):
+                    if ctrl.status()["origin"] == origin and (Path(tmp) / "last_endpoint.json").exists():
+                        break
+                    time.sleep(.02)
+                self.assertEqual(ctrl.status()["origin"], origin)
+                self.assertFalse(ctrl.status()["suggestTailscale"])
+                self.assertEqual(ctrl.status()["tunnelWarning"], "")
+                monitor_mock.assert_not_called()
+
+                old.poll.return_value = 1
+                self.assertTrue(second_started.wait(3))
+                for _ in range(100):
+                    if ctrl.status()["origin"] == origin and ctrl.status()["tunnelWarning"] == "":
+                        break
+                    time.sleep(.02)
+                stop_mock.assert_any_call(old)
+                self.assertEqual(len(starts), 2)
+                self.assertEqual(ctrl.status()["origin"], origin)
+                self.assertFalse(ctrl.status()["suggestTailscale"])
+                self.assertIsNone(ctrl.status()["urlChange"])
+                monitor_mock.assert_not_called()
+            finally:
+                ctrl.stop()
+
+    def test_named_tunnel_startup_error_does_not_suggest_tailscale(self):
+        def run(directory, args, *, mode, on_ready, stop_event, origin_provider):
+            changed = threading.Event()
+            app = SimpleNamespace(switch=lambda url: changed.set())
+            service = SimpleNamespace(should_exit=False, started=True, config=SimpleNamespace(app=app))
+            url = origin_provider(args.port)
+            on_ready(url, service, "/mcp/private", args.auth)
+            while not stop_event.wait(.02):
+                pass
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(bridge_cli, "start_named_tunnel_process", side_effect=ValueError("bad token")),
+            patch.object(bridge_cli, "run", side_effect=run),
+        ):
+            ctrl = desktop_ui.ServiceController(Path(tmp))
+            try:
+                ctrl.start({
+                    "mode": "tunnel",
+                    "port": 47645,
+                    "origin": "https://fixed.example.com",
+                    "tunnelToken": "tok-bad",
+                })
+                for _ in range(100):
+                    if "bad token" in ctrl.status()["tunnelWarning"]:
+                        break
+                    time.sleep(.02)
+                status = ctrl.status()
+                self.assertIn("bad token", status["tunnelWarning"])
+                self.assertFalse(status["suggestTailscale"])
+            finally:
+                ctrl.stop()
+
     def test_rotate_secret_restores_disk_and_omits_success_message_on_failed_restart(self):
         with tempfile.TemporaryDirectory() as tmp:
             state = Path(tmp)

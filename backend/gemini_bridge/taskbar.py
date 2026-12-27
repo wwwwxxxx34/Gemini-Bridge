@@ -19,6 +19,61 @@ log = logging.getLogger(__name__)
 IDLE_WIDTH = 76
 
 
+class _Rect(ctypes.Structure):
+    _fields_ = [(k, ctypes.c_long) for k in ("left", "top", "right", "bottom")]
+
+
+def _disable_dwm_frame(hwnd, dwm=None):
+    if not hwnd:
+        return
+    try:
+        dwm = dwm or ctypes.windll.dwmapi
+        disabled = ctypes.c_int(1)
+        # DWMWA_NCRENDERING_POLICY = DWMNCRP_DISABLED prevents Win10 from painting a rectangular
+        # drop shadow around rounded UpdateLayeredWindow popups.
+        dwm.DwmSetWindowAttribute(
+            ctypes.c_void_p(hwnd), ctypes.c_uint(2), ctypes.byref(disabled), ctypes.c_uint(ctypes.sizeof(disabled))
+        )
+        # DWMWA_TRANSITIONS_FORCEDISABLED avoids phantom fade/shadow frames when showing/hiding.
+        dwm.DwmSetWindowAttribute(
+            ctypes.c_void_p(hwnd), ctypes.c_uint(3), ctypes.byref(disabled), ctypes.c_uint(ctypes.sizeof(disabled))
+        )
+    except (AttributeError, OSError):
+        pass
+
+
+def window_covers_monitor(fg, bar, monitor, *, gui, user, dwm=None, own_hwnds=()):
+    """Return True when fg is fullscreen over monitor (including maximized browsers in HTML5 fullscreen)."""
+    if not fg or fg == bar or fg in own_hwnds:
+        return False
+    try:
+        if gui.GetClassName(fg) in {"Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"}:
+            return False
+    except Exception:
+        return False
+    x, y, x2, y2 = monitor
+    try:
+        dwm = dwm or ctypes.windll.dwmapi
+        bounds = _Rect()
+        # DWMWA_EXTENDED_FRAME_BOUNDS (9) excludes the invisible maximized resize border, so normal
+        # maximized windows stop at the taskbar while HTML5/F11 fullscreen covers the full monitor
+        # even when Chromium/Edge keeps WS_MAXIMIZE (IsZoomed == True).
+        hr = dwm.DwmGetWindowAttribute(
+            ctypes.c_void_p(fg), ctypes.c_uint(9), ctypes.byref(bounds), ctypes.c_uint(ctypes.sizeof(bounds))
+        )
+        if hr == 0 and bounds.right > bounds.left and bounds.bottom > bounds.top:
+            return bounds.left <= x and bounds.top <= y and bounds.right >= x2 and bounds.bottom >= y2
+    except (AttributeError, OSError):
+        pass
+    if user.IsZoomed(ctypes.c_void_p(fg)):
+        return False
+    try:
+        left, t, r, b = gui.GetWindowRect(fg)
+    except Exception:
+        return False
+    return left <= x and t <= y and r >= x2 and b >= y2
+
+
 def slot(bar, tray, apps_right, scale):
     left, top, right, bottom = bar
     if right - left <= bottom - top or not left < tray <= right:
@@ -733,6 +788,7 @@ class TaskbarButton:
                 cls.hInstance,
                 None,
             )
+            _disable_dwm_frame(hwnd)
             # Keep pointer input on the preview instead of passing a click to the app behind it.
             self.peek.hwnd = gui.CreateWindowEx(
                 c.WS_EX_LAYERED | c.WS_EX_TOOLWINDOW | c.WS_EX_TOPMOST | 0x08000000,
@@ -748,6 +804,7 @@ class TaskbarButton:
                 cls.hInstance,
                 None,
             )
+            _disable_dwm_frame(self.peek.hwnd)
             read = taskbar_reader()
             frame = layout = None
             check = 0
@@ -789,10 +846,10 @@ class TaskbarButton:
                     bar, rect, self.monitor, (pos, size), scale, light, apps = layout
                     fg = gui.GetForegroundWindow()
                     visible = gui.IsWindow(bar) and gui.GetWindowRect(bar) == rect
-                    if visible and fg and fg != bar and not user.IsZoomed(ctypes.c_void_p(fg)):
-                        left, t, r, b = gui.GetWindowRect(fg)
-                        x, y, x2, y2 = self.monitor
-                        visible = not (left <= x and t <= y and r >= x2 and b >= y2)
+                    if visible and window_covers_monitor(
+                        fg, bar, self.monitor, gui=gui, user=user, own_hwnds=(hwnd, self.peek.hwnd)
+                    ):
+                        visible = False
                     visible = visible and self.monitor[1] <= pos[1] <= self.monitor[3] - size[1]
                 if visible:
                     pointer = cursor_pos(gui)

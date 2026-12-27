@@ -605,7 +605,7 @@ class ServiceController:
                 warn(message)
 
         def suggest_alternative():
-            if not tailscale and not self._suggest_tailscale:
+            if quick and not self._suggest_tailscale:
                 self._suggest_tailscale = True
                 if console:
                     print("You can also use gemini-bridge tunnel --tunnel-provider tailscale", flush=True)
@@ -665,7 +665,7 @@ class ServiceController:
                 return
 
         def monitor(service, origin, path):
-            nonlocal first_endpoint
+            nonlocal first_endpoint, delay
             digest = hashlib.sha256((origin + path).encode()).hexdigest()
             first_endpoint = first_endpoint or digest
             done, failed = threading.Event(), threading.Event()
@@ -690,18 +690,29 @@ class ServiceController:
                     if not console:
                         self._record_endpoint(digest, first_endpoint)
 
-            monitor_kwargs = {"initial_delay": 12} if token else {}
-            threading.Thread(
-                target=_monitor_tunnel,
-                daemon=True,
-                args=(done, origin, key[0], report),
-                kwargs=monitor_kwargs,
-            ).start()
-            try:
-                while not stop.is_set() and self._tunnel_proc.poll() is None and not failed.wait(.2):
-                    pass
-            finally:
-                done.set()
+            if token:
+                with self._lock:
+                    if not stop.is_set() and (console or self._service is service):
+                        self._suggest_tailscale = False
+                        self._health_warning = ""
+                        if not console:
+                            self._record_endpoint(digest, first_endpoint)
+                started_at = time.monotonic()
+                while not stop.is_set() and self._tunnel_proc.poll() is None:
+                    if delay != RETRY_DELAY and time.monotonic() - started_at >= 15:
+                        delay = RETRY_DELAY
+                    stop.wait(.2)
+            else:
+                threading.Thread(
+                    target=_monitor_tunnel,
+                    daemon=True,
+                    args=(done, origin, key[0], report),
+                ).start()
+                try:
+                    while not stop.is_set() and self._tunnel_proc.poll() is None and not failed.wait(.2):
+                        pass
+                finally:
+                    done.set()
             if not stop.is_set():
                 cli.stop_tunnel_process(self._detach_tunnel())
                 with self._lock:

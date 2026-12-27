@@ -5,7 +5,9 @@ export const DRAWER_CSS = `/* ==================================================
   background: var(--bg);
   border: 1px solid var(--border-strong);
   border-radius: 18px;
-  box-shadow: var(--shadow);
+  box-shadow:
+    0 0 26px -8px rgba(75, 128, 255, 0.18),
+    var(--shadow);
   overflow: visible;
   display: flex;
   flex-direction: column;
@@ -26,7 +28,7 @@ export const DRAWER_CSS = `/* ==================================================
 }
 
 .gb-drawer-title {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 580;
   letter-spacing: -0.01em;
   color: var(--ink);
@@ -63,12 +65,12 @@ export const DRAWER_CSS = `/* ==================================================
 }
 .gb-proj-trigger:hover { background: var(--bg-hover); }
 .gb-proj-trigger[data-accent="cobalt"] {
-  background: var(--accent-soft);
-  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
-  color: var(--accent-ink);
+  background: var(--cobalt-soft);
+  border-color: color-mix(in srgb, var(--cobalt) 42%, var(--border));
+  color: var(--cobalt-ink);
 }
 .gb-proj-trigger[data-accent="cobalt"]:hover {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  background: color-mix(in srgb, var(--cobalt) 22%, transparent);
 }
 
 .gb-proj-menu {
@@ -200,8 +202,8 @@ export const DRAWER_CSS = `/* ==================================================
 }
 .gb-proj-item:hover { background: var(--bg-elev); color: var(--ink); }
 .gb-proj-item[aria-selected="true"] {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
+  background: var(--cobalt-soft);
+  color: var(--cobalt-ink);
   font-weight: 580;
 }
 .gb-proj-item-main {
@@ -234,8 +236,8 @@ export const DRAWER_CSS = `/* ==================================================
   flex: none;
   white-space: nowrap;
   border-radius: 999px;
-  color: var(--accent-ink);
-  background: var(--accent-soft);
+  color: var(--cobalt-ink);
+  background: var(--cobalt-soft);
   font-weight: 600;
 }
 .gb-proj-current-default { border-color: transparent; padding: 2px 7px; }
@@ -262,14 +264,14 @@ export const DRAWER_CSS = `/* ==================================================
   background: var(--border);
 }
 .gb-proj-add {
-  color: var(--accent-ink);
+  color: var(--cobalt-ink);
   font-weight: 560;
   justify-content: flex-start;
   gap: 6px;
 }
 .gb-proj-add:hover {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
+  background: var(--cobalt-soft);
+  color: var(--cobalt-ink);
 }
 
 .gb-select {
@@ -312,8 +314,8 @@ export const DRAWER_CSS = `/* ==================================================
   transform: translateY(-1px);
 }
 .gb-mode-card[aria-checked="true"] {
-  background: var(--accent-soft);
-  border-color: color-mix(in srgb, var(--accent) 52%, transparent);
+  background: var(--cobalt-soft);
+  border-color: color-mix(in srgb, var(--cobalt) 52%, transparent);
   box-shadow: 0 0 18px -6px rgba(59, 113, 243, 0.34);
 }
 .gb-mode-card[data-auto="true"][aria-checked="true"] {
@@ -384,7 +386,7 @@ export const DRAWER_CSS = `/* ==================================================
   transition: border-color 0.15s ease;
 }
 .gb-switch-row[data-on="true"] {
-  border-color: color-mix(in srgb, var(--accent) 36%, var(--border));
+  border-color: color-mix(in srgb, var(--cobalt) 36%, var(--border));
 }
 
 .gb-switch-left {
@@ -401,8 +403,8 @@ export const DRAWER_CSS = `/* ==================================================
 .gb-risk-tip {
   padding: 10px 12px;
   border-radius: 11px;
-  background: color-mix(in srgb, var(--accent) 10%, var(--bg-elev));
-  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border));
+  background: color-mix(in srgb, var(--cobalt) 10%, var(--bg-elev));
+  border: 1px solid color-mix(in srgb, var(--cobalt) 22%, var(--border));
   color: var(--ink);
   font-size: 12px;
   line-height: 1.55;
@@ -412,7 +414,7 @@ export const DRAWER_CSS = `/* ==================================================
   margin-bottom: 3px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--accent-ink);
+  color: var(--cobalt-ink);
 }
 .gb-risk-tip p {
   margin: 0;
@@ -437,7 +439,7 @@ export const DRAWER_CSS = `/* ==================================================
   margin: 0;
 }
 .gb-risk-warning a {
-  color: var(--accent-ink);
+  color: var(--cobalt-ink);
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
@@ -470,13 +472,13 @@ export const DRAWER_CSS = `/* ==================================================
   transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease;
 }
 .gb-toggle-pill[aria-checked="true"] {
-  background: var(--accent);
+  background: var(--cobalt-grad);
   border-color: transparent;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cobalt) 18%, transparent);
 }
 .gb-toggle-pill[aria-checked="true"]::after {
   transform: translateX(18px);
-  background-color: #ffffff;
+  background: #ffffff;
 }
 
 /* 统一风险勾选确认盒（精致暗黑自定义复选框 + 均匀柔红光晕，未勾选不可点确认） */
@@ -603,7 +605,7 @@ export const DRAWER_CSS = `/* ==================================================
 
 .gb-ws-box {
   background: var(--bg-deep);
-  border: 1px solid color-mix(in srgb, var(--accent) 36%, var(--border));
+  border: 1px solid color-mix(in srgb, var(--cobalt) 36%, var(--border));
   border-radius: 14px;
   padding: 15px 16px;
   display: flex;
@@ -672,8 +674,8 @@ export const DRAWER_CSS = `/* ==================================================
 }
 .gb-ws-browse-btn:hover:not(:disabled) {
   background: var(--surface-hover);
-  border-color: color-mix(in srgb, var(--accent) 48%, var(--border-strong));
-  color: var(--accent-ink);
+  border-color: color-mix(in srgb, var(--cobalt) 48%, var(--border-strong));
+  color: var(--cobalt-hi);
 }
 .gb-ws-browse-btn:disabled {
   opacity: 0.55;
@@ -697,8 +699,8 @@ export const DRAWER_CSS = `/* ==================================================
   font-family: inherit;
 }
 .gb-ws-input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  border-color: var(--cobalt);
+  box-shadow: 0 0 0 3px var(--cobalt-soft);
 }
 .gb-ws-input:disabled {
   opacity: 0.6;
@@ -723,8 +725,8 @@ export const DRAWER_CSS = `/* ==================================================
   color: var(--ink);
 }
 .gb-ws-check[data-checked="true"] {
-  border-color: color-mix(in srgb, var(--accent) 46%, transparent);
-  background: color-mix(in srgb, var(--accent) 8%, var(--bg));
+  border-color: color-mix(in srgb, var(--cobalt) 46%, transparent);
+  background: color-mix(in srgb, var(--cobalt) 8%, var(--bg));
   color: var(--ink);
 }
 .gb-ws-check input[type="checkbox"] {
@@ -742,9 +744,9 @@ export const DRAWER_CSS = `/* ==================================================
   transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
 }
 .gb-ws-check input[type="checkbox"]:checked {
-  border-color: var(--accent);
-  background: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  border-color: var(--cobalt);
+  background: var(--cobalt);
+  box-shadow: 0 0 0 3px var(--cobalt-soft);
 }
 .gb-ws-check input[type="checkbox"]:checked::after {
   content: "";
@@ -795,6 +797,30 @@ export const DRAWER_CSS = `/* ==================================================
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.gb-connection-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.gb-connection-form .gb-ws-input {
+  flex: 1 1 180px;
+  width: auto;
+  min-width: 0;
+}
+.gb-connection-form .gb-btn-primary {
+  flex: none;
+  white-space: nowrap;
+}
+.gb-connection-form small:empty {
+  display: none;
+}
+.gb-connection-form small:not(:empty) {
+  width: 100%;
+  font-size: 11.5px;
+  color: var(--danger);
 }
 
 .gb-perm-cols {
@@ -923,7 +949,7 @@ export const DRAWER_CSS = `/* ==================================================
 }
 .gb-tri-btn:hover:not(:disabled) { color: var(--ink); }
 .gb-tri-btn[aria-checked="true"][data-v="allow"] { background: var(--ok-soft); color: var(--ok); font-weight: 600; }
-.gb-tri-btn[aria-checked="true"][data-v="ask"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+.gb-tri-btn[aria-checked="true"][data-v="ask"] { background: var(--cobalt-soft); color: var(--cobalt-ink); font-weight: 600; }
 .gb-tri-btn[aria-checked="true"][data-v="deny"] { background: var(--danger-soft); color: var(--danger); font-weight: 600; }
 
 .gb-perm-foot {
@@ -949,7 +975,7 @@ export const DRAWER_CSS = `/* ==================================================
   margin-bottom: 3px;
 }
 .gb-log-details { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
-.gb-log-details summary { cursor: pointer; font-size: 11.5px; color: var(--accent-ink); }
+.gb-log-details summary { cursor: pointer; font-size: 11.5px; color: var(--cobalt-ink); }
 .gb-log-pre {
   margin: 6px 0 0;
   padding: 7px 9px;

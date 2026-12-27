@@ -233,7 +233,7 @@ import { MockElement, makeDoc } from "./dom.mjs";
   const menu2 = top0._shadow.querySelector(".gb-proj-menu");
   const optionTexts = menu2.querySelectorAll('[role="option"]').map((x) => x.textContent);
   assert.ok(optionTexts.some((t) => t.includes("demo-app")) && optionTexts.some((t) => t.includes("video-kit")));
-  assert.ok(top0._shadow.textContent.includes("Independent mode") || top0._shadow.textContent.includes("独立模式"));
+  assert.ok(!top0._shadow.textContent.includes("Independent mode") && !top0._shadow.textContent.includes("独立模式"));
   const changeDefault = menu2.querySelector('[data-action="set-default-workspace"]');
   assert.equal(changeDefault.getAttribute("data-project-id"), "video-kit");
   changeDefault.click();

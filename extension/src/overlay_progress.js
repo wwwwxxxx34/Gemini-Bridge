@@ -170,12 +170,12 @@ export function createProgress({
       if (status === "done") {
         if (morphDone) {
           const outSvg = makeSvg("gb-plan-morph-out");
-          const outRing = makeRing("var(--gb-plan-accent, #4b83ff)");
+          const outRing = makeRing("#60a5fa");
           const outDot = document.createElementNS(ns, "circle");
           outDot.setAttribute("cx", "8");
           outDot.setAttribute("cy", "8");
           outDot.setAttribute("r", "2.6");
-          outDot.setAttribute("fill", "var(--gb-plan-accent, #4b83ff)");
+          outDot.setAttribute("fill", "#60a5fa");
           outSvg.append(outRing, outDot);
           wrap.append(outSvg);
         }
@@ -194,12 +194,12 @@ export function createProgress({
       }
       const svg = makeSvg();
       if (status === "in_progress") {
-        const circle = makeRing("var(--gb-plan-accent, #4b83ff)", "gb-plan-ring");
+        const circle = makeRing("#60a5fa", "gb-plan-ring");
         const dot = document.createElementNS(ns, "circle");
         dot.setAttribute("cx", "8");
         dot.setAttribute("cy", "8");
         dot.setAttribute("r", "2.6");
-        dot.setAttribute("fill", "var(--gb-plan-accent, #4b83ff)");
+        dot.setAttribute("fill", "#60a5fa");
         dot.setAttribute("class", "gb-plan-dot");
         svg.append(circle, dot);
       } else if (status === "blocked") {
