@@ -278,7 +278,7 @@ MESSAGES = {
     "workspace.connection_changed": "本机助手连接已变化，请刷新后重试。",
     "workspace.default_boolean": "默认目录选项必须是布尔值。",
     "workspace.id_conflict": "简称已占用或工作区列表已满。",
-    "workspace.id_format": "工作区简称限 1–64 个英文字母、数字、连字符或下划线。",
+    "workspace.id_format": "工作区简称限 1–64 个字母（含中文）、数字、连字符或下划线。",
     "workspace.invalid_id": "工作区名称格式无效。",
     "workspace.invalid_request": "本机请求参数有误。",
     "workspace.not_found": "工作区「{project_id}」不存在或已被移除。",

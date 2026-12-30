@@ -200,3 +200,62 @@ class DesktopDrawerTest(unittest.TestCase):
             host._apply_rect(99, (10, 20, 504, 240), 1.0)
         self.assertEqual(attrs, [33, 2, 3])
         round_mock.assert_called_once_with(99, 504, 240, 10)
+
+    def test_fit_skips_duplicate_rect_and_restores_pm_v2_dpi(self):
+        import ctypes
+        import sys
+        import types
+        from gemini_bridge.desktop_drawer import _pm_v2_dpi
+
+        calls = []
+        fake_user32 = Mock()
+        fake_user32.GetDpiForWindow.return_value = 120
+        fake_user32.SetThreadDpiAwarenessContext.side_effect = lambda ctx: (calls.append(ctx.value), ctypes.c_void_p(-2))[1]
+        fake_dll = types.SimpleNamespace(user32=fake_user32)
+
+        with (
+            patch("gemini_bridge.desktop_drawer.sys.platform", "win32"),
+            patch("ctypes.windll", fake_dll, create=True),
+        ):
+            with _pm_v2_dpi():
+                pass
+        self.assertEqual(
+            fake_user32.SetThreadDpiAwarenessContext.argtypes, (ctypes.c_void_p,)
+        )
+        self.assertEqual(
+            fake_user32.SetThreadDpiAwarenessContext.restype, ctypes.c_void_p
+        )
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(calls[0], ctypes.c_void_p(-4).value)
+        self.assertEqual(calls[1], ctypes.c_void_p(-2).value)
+
+        fake_gui = types.ModuleType("win32gui")
+        fake_gui.FindWindow = lambda *_: 0
+        fake_gui.IsWindowVisible = lambda *_: True
+        fake_gui.SetWindowPos = Mock()
+        fake_api = types.ModuleType("win32api")
+        fake_api.MonitorFromPoint = lambda *_: 1
+        fake_api.GetMonitorInfo = lambda *_: {"Work": (0, 0, 1920, 1040)}
+        fake_con = types.ModuleType("win32con")
+        fake_con.MONITOR_DEFAULTTONEAREST = 2
+        fake_con.HWND_TOPMOST = -1
+        fake_con.SWP_NOACTIVATE = 16
+
+        host = DrawerHost(Mock())
+        host.taskbar = Mock()
+        host.hwnd = 10
+        host.owner = "taskbar"
+        host.anchor = (1600, 1000, 1700, 1040)
+        host._on_ui = lambda fn: fn()
+        with (
+            patch.dict(sys.modules, {"win32gui": fake_gui, "win32api": fake_api, "win32con": fake_con}),
+            patch("gemini_bridge.desktop_drawer.round_window", return_value=True),
+            patch("gemini_bridge.desktop_drawer.sys.platform", "win32"),
+            patch("ctypes.windll", fake_dll, create=True),
+        ):
+            host.fit(320)
+            host.fit(320)
+        fake_gui.SetWindowPos.assert_called_once()
+        host.owner = None
+        host._finish_close()
+        self.assertIsNone(host._last_rect)

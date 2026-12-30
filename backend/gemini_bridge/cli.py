@@ -17,6 +17,7 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
 from pathlib import Path
 
 from .i18n import t
@@ -28,6 +29,7 @@ NAME = re.compile(r"[a-zA-Z0-9_-]{1,64}")
 TUNNEL_URL = re.compile(
     rb"https://(?!api\.trycloudflare\.com\b)[a-z0-9-]+\.trycloudflare\.com(?![/:a-zA-Z0-9._-])"
 )
+NAMED_TUNNEL_READY = re.compile(rb"Registered tunnel connection", re.I)
 
 
 def config(directory):
@@ -63,7 +65,7 @@ def registered_tasks(path):
 
 def edit_projects(directory, args):
     from .files import build_path_guard
-    from .workspace_admin import registered_workspace, revoke_workspace_access, workspace_name, workspace_root
+    from .workspace_admin import NAME as WORKSPACE_NAME, registered_workspace, revoke_workspace_access, workspace_name, workspace_root
 
     registry = config(directory)
     projects = registry["projects"]
@@ -73,8 +75,8 @@ def edit_projects(directory, args):
             from .platform_files import validate_windows_path
             validate_windows_path(args.path)
         root = workspace_root(str(args.path.expanduser().absolute()), guard, protected, directory=directory)
-        name = args.name or workspace_name(root) or "project"
-        if not NAME.fullmatch(name):
+        name = unicodedata.normalize("NFC", args.name) if args.name else (workspace_name(root)[:64] or "project")
+        if not WORKSPACE_NAME.fullmatch(name):
             raise ValueError(t("workspace.id_format", directory=directory))
         if name in projects and not args.replace:
             raise ValueError(t("desktop.workspace_already_registered", directory=directory, name=name))
@@ -606,7 +608,7 @@ def start_quick_tunnel_process(port, *, stop_event=None, directory=None, provide
         raise
 
 
-def start_named_tunnel_process(token, origin, port, *, directory=None):
+def start_named_tunnel_process(token, origin, port, *, stop_event=None, directory=None, ready_timeout=15.0):
     """静默启动 Cloudflare Named Tunnel，返回 (validated_origin, proc)。"""
     cleaned_token = (token or "").strip()
     if not cleaned_token:
@@ -644,18 +646,28 @@ def start_named_tunnel_process(token, origin, port, *, directory=None):
     try:
         tail = bytearray()
         tail_lock = threading.Lock()
+        registered = threading.Event()
+        eof = threading.Event()
 
         def drain():
-            while chunk := proc.stdout.read1(4096):
-                with tail_lock:
-                    tail.extend(chunk)
-                    if len(tail) > 8192:
-                        del tail[:-8192]
+            try:
+                with contextlib.suppress(OSError, ValueError):
+                    while chunk := proc.stdout.read1(4096):
+                        with tail_lock:
+                            tail.extend(chunk)
+                            if len(tail) > 8192:
+                                del tail[:-8192]
+                            if not registered.is_set() and NAMED_TUNNEL_READY.search(tail):
+                                registered.set()
+            finally:
+                eof.set()
 
         drain_thread = threading.Thread(target=drain, daemon=True)
         drain_thread.start()
-        deadline = threading.Event()
-        for _ in range(15):
+        deadline = time.monotonic() + max(0.0, float(ready_timeout))
+        while True:
+            if stop_event is not None and stop_event.is_set():
+                raise InterruptedError(t("desktop.tunnel_cancelled", directory=directory))
             if proc.poll() is not None:
                 drain_thread.join(timeout=1.5)
                 with tail_lock:
@@ -663,7 +675,22 @@ def start_named_tunnel_process(token, origin, port, *, directory=None):
                 if not detail:
                     detail = t("desktop.named_tunnel_exit_code", directory=directory, code=proc.returncode)
                 raise ValueError(t("desktop.named_tunnel_failed", directory=directory, detail=detail))
-            deadline.wait(0.1)
+            if registered.is_set():
+                break
+            if eof.is_set():
+                for _ in range(5):
+                    if stop_event is not None and stop_event.is_set():
+                        raise InterruptedError(t("desktop.tunnel_cancelled", directory=directory))
+                    if proc.poll() is not None:
+                        break
+                    time.sleep(0.02)
+                if proc.poll() is not None:
+                    continue
+                break
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            registered.wait(min(remaining, 0.1))
         return validated, proc
     except BaseException:
         stop_tunnel_process(proc)

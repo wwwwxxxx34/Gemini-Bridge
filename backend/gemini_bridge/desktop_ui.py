@@ -304,33 +304,46 @@ def log_startup_failure(directory: Path, exc: BaseException) -> None:
 RETRY_DELAY = 2
 
 
-def _health_ready(base, *, local=False):
+def _health_ready(base, *, local=False, stop_event=None):
     # Never send the private MCP path, owner nonce or a real tool request.
     import httpx
 
-    try:
-        with httpx.stream("GET", base + "/healthz", timeout=5 if local else 12, trust_env=not local,
-                          follow_redirects=False, headers={"Cache-Control": "no-cache"}) as response:
-            if response.status_code != 200:
-                return False
-            body = bytearray()
-            for chunk in response.iter_bytes():
-                body.extend(chunk)
-                if len(body) > 16:
+    def _probe(trust_env):
+        try:
+            with httpx.stream("GET", base + "/healthz", timeout=5 if local else 12, trust_env=trust_env,
+                              follow_redirects=False, headers={"Cache-Control": "no-cache"}) as response:
+                if response.status_code != 200:
                     return False
-            return body.strip() == b"ready"
-    except (httpx.HTTPError, OSError, ValueError):
+                body = bytearray()
+                for chunk in response.iter_bytes():
+                    body.extend(chunk)
+                    if len(body) > 16:
+                        return False
+                return body.strip() == b"ready"
+        except (httpx.HTTPError, OSError, ValueError):
+            return False
+
+    if local:
+        return _probe(False)
+    if _probe(True):
+        return True
+    if stop_event is not None and stop_event.is_set():
         return False
+    # System proxies can stall or drop Cloudflare probes even when the tunnel is healthy;
+    # re-verify once via a direct connection before counting a failure.
+    return _probe(False)
 
 
-def _monitor_tunnel(done, origin, port, report, *, initial_delay=5):
+def _monitor_tunnel(done, origin, port, report, *, initial_delay=5, max_failures=3):
     failures = 0
     delay = initial_delay
     while not done.wait(delay):
-        if _health_ready(origin):
+        if _health_ready(origin, stop_event=done):
             failures = 0
             delay = 30
         else:
+            if done.is_set():
+                return
             # A busy local server cannot be fixed by rotating its public URL.
             failures = failures + 1 if _health_ready(f"http://127.0.0.1:{port}", local=True) else 0
             delay = 15
@@ -339,7 +352,7 @@ def _monitor_tunnel(done, origin, port, report, *, initial_delay=5):
         if done.is_set():
             return
         report(failures)
-        if failures >= 3:
+        if failures >= max_failures:
             return
 
 
@@ -641,10 +654,13 @@ class ServiceController:
 
                         url, proc = start_funnel(key[0], stop, self.directory, tailscale_status)
                     elif token:
-                        url, proc = cli.start_named_tunnel_process(token, fixed, key[0], directory=self.directory)
+                        url, proc = cli.start_named_tunnel_process(
+                            token, fixed, key[0], stop_event=stop, directory=self.directory)
                     else:
                         url, proc = cli.start_quick_tunnel_process(
                             key[0], stop_event=stop, directory=self.directory, provider=args.tunnel_provider)
+                except InterruptedError:
+                    return
                 except (cli.QuickTunnelUnavailable, OSError, RuntimeError) as exc:
                     if isinstance(exc, cli.QuickTunnelLimited):
                         cooldown.limited(exc.retry_after)
@@ -665,10 +681,13 @@ class ServiceController:
                 return
 
         def monitor(service, origin, path):
-            nonlocal first_endpoint, delay
+            nonlocal first_endpoint
             digest = hashlib.sha256((origin + path).encode()).hexdigest()
             first_endpoint = first_endpoint or digest
             done, failed = threading.Event(), threading.Event()
+
+            failure_threshold = 5 if token else 3
+            warning_threshold = 2
 
             def report(failures):
                 nonlocal delay
@@ -676,8 +695,9 @@ class ServiceController:
                     if done.is_set() or stop.is_set() or (not console and self._service is not service):
                         return
                     if failures:
-                        self._health_warning = t("desktop.tunnel_unreachable", directory=self.directory)
-                        if failures >= 3:
+                        if failures >= warning_threshold:
+                            self._health_warning = t("desktop.tunnel_unreachable", directory=self.directory)
+                        if failures >= failure_threshold:
                             failed.set()
                         return
                     delay = RETRY_DELAY
@@ -690,29 +710,18 @@ class ServiceController:
                     if not console:
                         self._record_endpoint(digest, first_endpoint)
 
-            if token:
-                with self._lock:
-                    if not stop.is_set() and (console or self._service is service):
-                        self._suggest_tailscale = False
-                        self._health_warning = ""
-                        if not console:
-                            self._record_endpoint(digest, first_endpoint)
-                started_at = time.monotonic()
-                while not stop.is_set() and self._tunnel_proc.poll() is None:
-                    if delay != RETRY_DELAY and time.monotonic() - started_at >= 15:
-                        delay = RETRY_DELAY
-                    stop.wait(.2)
-            else:
-                threading.Thread(
-                    target=_monitor_tunnel,
-                    daemon=True,
-                    args=(done, origin, key[0], report),
-                ).start()
-                try:
-                    while not stop.is_set() and self._tunnel_proc.poll() is None and not failed.wait(.2):
-                        pass
-                finally:
-                    done.set()
+            monitor_kwargs = {"initial_delay": 12, "max_failures": failure_threshold} if token else {}
+            threading.Thread(
+                target=_monitor_tunnel,
+                daemon=True,
+                args=(done, origin, key[0], report),
+                kwargs=monitor_kwargs,
+            ).start()
+            try:
+                while not stop.is_set() and self._tunnel_proc.poll() is None and not failed.wait(.2):
+                    pass
+            finally:
+                done.set()
             if not stop.is_set():
                 cli.stop_tunnel_process(self._detach_tunnel())
                 with self._lock:

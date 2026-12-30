@@ -9,13 +9,14 @@ import re
 import secrets
 import socket
 import subprocess
+import unicodedata
 
 from .i18n import t
 from .path_reveal import RevealError, resolve_target
 from .settings import drive_roots_allowed, drive_roots_override, is_drive_root, prune_custom_prompts
 
 LIMIT = 8192
-NAME = re.compile(r"[a-zA-Z0-9_-]{1,64}")
+NAME = re.compile(r"[\w-]{1,64}")
 log = logging.getLogger(__name__)
 
 
@@ -48,7 +49,8 @@ def workspace_root(value, guard, protected, *, directory=None):
 def workspace_name(root):
     if is_drive_root(root):
         return "drive-" + root.drive[0].upper() if root.drive else "root"
-    return re.sub(r"[^a-zA-Z0-9_-]+", "-", root.name).strip("-")
+    normalized = unicodedata.normalize("NFC", root.name)
+    return re.sub(r"[^\w-]+", "-", normalized).strip("-")
 
 
 def registered_workspace(root, entries, guard, *, directory, replacing=None):
@@ -248,7 +250,10 @@ class WorkspaceAdmin:
     def add(self, path, name="", make_default=False):
         if type(make_default) is not bool:
             raise WorkspaceError("invalid_request", t("workspace.default_boolean", directory=self.directory))
-        if not isinstance(name, str) or (name and not NAME.fullmatch(name)):
+        if not isinstance(name, str):
+            raise WorkspaceError("invalid_name", t("workspace.id_format", directory=self.directory))
+        name = unicodedata.normalize("NFC", name)
+        if name and not NAME.fullmatch(name):
             raise WorkspaceError("invalid_name", t("workspace.id_format", directory=self.directory))
         root = workspace_root(path, self.projects.guard, self.projects.protected, directory=self.directory)
         current = self.projects.config
@@ -275,7 +280,10 @@ class WorkspaceAdmin:
 
     def remove(self, project_id):
         """从已登记工作区列表中移除指定项目（不删除磁盘上的任何真实目录与文件）。"""
-        if not isinstance(project_id, str) or not NAME.fullmatch(project_id):
+        if not isinstance(project_id, str):
+            raise WorkspaceError("invalid_name", t("workspace.invalid_id", directory=self.directory))
+        normalized_id = unicodedata.normalize("NFC", project_id)
+        if not NAME.fullmatch(normalized_id):
             raise WorkspaceError("invalid_name", t("workspace.invalid_id", directory=self.directory))
         current = self.projects.config
         entries = dict(current["projects"])

@@ -122,17 +122,24 @@ export function mountDrawer(service) {
     }
     fit();
   }
+  let lastFitHeight = 0;
   function fit() {
     if (!window.pywebview?.api) return;
     const mode = root.dataset.drawer;
-    const height = mode === "name" ? naming.offsetHeight
-      : mode === "service" ? service.section.offsetHeight
-      : document.querySelector('[data-gemini-bridge-host="top"]')?.offsetHeight;
-    if (height) window.pywebview.api.fit_drawer(height);
+    const contentEl = mode === "name" ? naming
+      : mode === "service" ? service.section
+      : document.querySelector('[data-gemini-bridge-host="top"]');
+    const contentH = contentEl ? Math.ceil(contentEl.getBoundingClientRect().height) : 0;
+    const height = contentH;
+    if (height && height !== lastFitHeight) {
+      lastFitHeight = height;
+      window.pywebview.api.fit_drawer(height);
+    }
   }
   const size = new ResizeObserver(fit);
   function suspend() {
     generation++;
+    lastFitHeight = 0;
     clearInterval(timer);
     size.disconnect();
     overlay?.destroy();
@@ -140,6 +147,7 @@ export function mountDrawer(service) {
   }
   function open(tab) {
     window.__bridgeTab = tab;
+    lastFitHeight = 0;
     const approval = tab.startsWith("approval:");
     const management = tab === "service" || tab === "setup";
     const mode = tab.startsWith("name:") ? "name" : management ? "service" : approval ? "review" : "island";

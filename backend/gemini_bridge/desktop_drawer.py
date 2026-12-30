@@ -1,15 +1,45 @@
 """One persistent WebView2 drawer shared by the taskbar and Gemini window."""
 
+from contextlib import contextmanager
 import ctypes
 import json
 import logging
 import math
+import sys
 import threading
 import time
 from .native_glass import Backdrop, round_window
 from .drawer_motion import animate, animations_enabled, opacity
 
 log = logging.getLogger(__name__)
+
+
+@contextmanager
+def _pm_v2_dpi():
+    """Temporarily switch a Win32 worker/UI call to Per-Monitor v2 DPI."""
+    if sys.platform != "win32":
+        yield
+        return
+    prev = None
+    setter = None
+    try:
+        setter = ctypes.windll.user32.SetThreadDpiAwarenessContext
+        setter.argtypes = (ctypes.c_void_p,)
+        setter.restype = ctypes.c_void_p
+        prev = setter(ctypes.c_void_p(-4))
+    except (AttributeError, OSError):
+        setter = None
+    try:
+        yield
+    finally:
+        if setter is not None and prev:
+            try:
+                if isinstance(prev, ctypes.c_void_p):
+                    setter(prev)
+                elif isinstance(prev, int):
+                    setter(ctypes.c_void_p(prev))
+            except (AttributeError, OSError, TypeError):
+                pass
 
 
 def drawer_rect(work, anchor, scale, height):
@@ -41,16 +71,21 @@ class DrawerHost:
         self.backdrop = Backdrop()
         self.glass_visible = False
         self.clip = None
+        self._last_rect = None
         self._resize_gen = 0
 
     def _on_ui(self, callback):
         from System import Action
 
+        def wrapped():
+            with _pm_v2_dpi():
+                return callback()
+
         form = self.window.native
         if form.InvokeRequired:
-            form.Invoke(Action(callback))
+            form.Invoke(Action(wrapped))
         else:
-            callback()
+            wrapped()
 
     def _glass(self, enabled):
         self.glass_visible = enabled
@@ -65,14 +100,14 @@ class DrawerHost:
                 x, y, right, bottom = gui.GetWindowRect(self.hwnd)
                 dpi = ctypes.windll.user32.GetDpiForWindow(ctypes.c_void_p(self.hwnd)) or 96
                 self.backdrop.show(
-                    self.hwnd, (x, y), (right - x, bottom - y), 0, round(18 * dpi / 96), desktop_theme()
+                    self.hwnd, (x, y), (right - x, bottom - y), 0, round(8 * dpi / 96), desktop_theme()
                 )
 
             # Win32 requires the creating thread to destroy the blur window.
             self._on_ui(update)
         except Exception:
             log.exception("Could not update drawer backdrop")
-        opacity(self.window, 0.91 if enabled and self.backdrop.hwnd else 1.0)
+        opacity(self.window, 0.88 if enabled and self.backdrop.hwnd else 1.0)
 
     def request(self, tab="settings", anchor=None, owner="menu", toggle=False, origin=None, source=None):
         with self.lock:
@@ -127,6 +162,7 @@ class DrawerHost:
     def _finish_close(self):
         with self.lock:
             if self.owner is None:
+                self._last_rect = None
                 self.origin = None
                 if self.source:
                     self.source.ready.set()
@@ -136,7 +172,7 @@ class DrawerHost:
     def _close(self):
         import win32gui as gui
 
-        with self.transition:
+        with _pm_v2_dpi(), self.transition:
             if self.owner:
                 return
             if not self.hwnd or not gui.IsWindowVisible(self.hwnd):
@@ -203,86 +239,94 @@ class DrawerHost:
 
         if not self.hwnd or self.owner is None:
             return
-        self.height = min(680, max(80, int(height)))
-        hwnd = self.hwnd
-        anchor = self.anchor
-        if anchor is None:
-            from .desktop_island import cursor_pos
+        with _pm_v2_dpi():
+            self.height = min(680, max(80, int(height)))
+            hwnd = self.hwnd
+            anchor = self.anchor
+            if anchor is None:
+                from .desktop_island import cursor_pos
 
-            bar = gui.FindWindow(None, "Gemini Bridge Taskbar")
-            if bar and gui.IsWindowVisible(bar):
-                anchor = gui.GetWindowRect(bar)
-            else:
-                point = cursor_pos(gui) or (0, 0)
-                anchor = (*point,) * 2
-            self.anchor = anchor
-        monitor = win32api.MonitorFromPoint((anchor[0], anchor[1]), c.MONITOR_DEFAULTTONEAREST)
-        work = win32api.GetMonitorInfo(monitor)["Work"]
-        scale = (ctypes.windll.user32.GetDpiForWindow(ctypes.c_void_p(hwnd)) or 96) / 96
-        rect = drawer_rect(work, anchor, scale, self.height)
-        if self.source:
-            # Expand up and left from the notification, keeping its lower edge.
-            x, _, w, h = rect
-            pad = round(8 * scale)
-            x = min(max(anchor[2] - w, work[0] + pad), work[2] - pad - w)
-            rect = x, min(max(anchor[3] - h, work[1] + pad), work[3] - pad - h), w, h
+                bar = gui.FindWindow(None, "Gemini Bridge Taskbar")
+                if bar and gui.IsWindowVisible(bar):
+                    anchor = gui.GetWindowRect(bar)
+                else:
+                    point = cursor_pos(gui) or (0, 0)
+                    anchor = (*point,) * 2
+                self.anchor = anchor
+            monitor = win32api.MonitorFromPoint((anchor[0], anchor[1]), c.MONITOR_DEFAULTTONEAREST)
+            work = win32api.GetMonitorInfo(monitor)["Work"]
+            scale = (ctypes.windll.user32.GetDpiForWindow(ctypes.c_void_p(hwnd)) or 96) / 96
+            rect = drawer_rect(work, anchor, scale, self.height)
+            if self.source:
+                # Expand up and left from the notification, keeping its lower edge.
+                x, _, w, h = rect
+                pad = round(8 * scale)
+                x = min(max(anchor[2] - w, work[0] + pad), work[2] - pad - w)
+                rect = x, min(max(anchor[3] - h, work[1] + pad), work[3] - pad - h), w, h
 
-        can_animate = (
-            self.glass_visible
-            and animations_enabled()
-            and gui.IsWindowVisible(hwnd)
-        )
-        if can_animate:
-            cx, cy, cr, cb = gui.GetWindowRect(hwnd)
-            start = (cx, cy, cr - cx, cb - cy)
-            if max(abs(a - b) for a, b in zip(start, rect)) >= 4:
-                self._resize_gen += 1
-                gen = self._resize_gen
-
-                def glide():
-                    dur = 0.18
-                    t0 = time.perf_counter()
-                    radius = round(8 * scale)
-                    inset = math.ceil(radius * (1 - math.sqrt(0.5))) + 1
-                    while True:
-                        if gen != self._resize_gen or self.owner is None or not self.glass_visible:
-                            return
-                        t = min(1.0, (time.perf_counter() - t0) / dur)
-                        p = 1.0 - (1.0 - t) ** 3
-                        cur = tuple(round(s + (e - s) * p) for s, e in zip(start, rect))
-
-                        def step(box=cur, done=(t >= 1.0)):
-                            if gen != self._resize_gen or self.owner is None:
-                                return
-                            self._apply_rect(hwnd, box, scale)
-                            bhwnd = self.backdrop.hwnd
-                            if bhwnd and gui.IsWindow(bhwnd):
-                                bx, by, bw, bh = box[0] + inset, box[1] + inset, box[2] - 2 * inset, box[3] - 2 * inset
-                                if bw > 0 and bh > 0:
-                                    gui.SetWindowPos(bhwnd, hwnd, bx, by, bw, bh, c.SWP_NOACTIVATE)
-                                    if done:
-                                        round_window(bhwnd, bw, bh, max(0, radius - inset))
-
-                        try:
-                            self._on_ui(step)
-                        except Exception:
-                            return
-                        if t >= 1.0:
-                            if gen == self._resize_gen and self.glass_visible:
-                                self._glass(True)
-                            return
-                        time.sleep(1 / 60)
-
-                threading.Thread(target=glide, daemon=True).start()
+            visible = gui.IsWindowVisible(hwnd)
+            if rect == self._last_rect and visible:
                 return
 
-        self._resize_gen += 1
-        self._on_ui(lambda: self._apply_rect(hwnd, rect, scale))
-        if self.glass_visible:
-            self._glass(True)
+            can_animate = (
+                self.glass_visible
+                and animations_enabled()
+                and visible
+            )
+            if can_animate:
+                cx, cy, cr, cb = gui.GetWindowRect(hwnd)
+                start = (cx, cy, cr - cx, cb - cy)
+                if max(abs(a - b) for a, b in zip(start, rect)) >= 4:
+                    self._last_rect = rect
+                    self._resize_gen += 1
+                    gen = self._resize_gen
+
+                    def glide():
+                        dur = 0.18
+                        t0 = time.perf_counter()
+                        radius = round(8 * scale)
+                        inset = math.ceil(radius * (1 - math.sqrt(0.5))) + 1
+                        with _pm_v2_dpi():
+                            while True:
+                                if gen != self._resize_gen or self.owner is None or not self.glass_visible:
+                                    return
+                                t = min(1.0, (time.perf_counter() - t0) / dur)
+                                p = 1.0 - (1.0 - t) ** 3
+                                cur = tuple(round(s + (e - s) * p) for s, e in zip(start, rect))
+
+                                def step(box=cur, done=(t >= 1.0)):
+                                    if gen != self._resize_gen or self.owner is None:
+                                        return
+                                    self._apply_rect(hwnd, box, scale)
+                                    bhwnd = self.backdrop.hwnd
+                                    if bhwnd and gui.IsWindow(bhwnd):
+                                        bx, by, bw, bh = box[0] + inset, box[1] + inset, box[2] - 2 * inset, box[3] - 2 * inset
+                                        if bw > 0 and bh > 0:
+                                            gui.SetWindowPos(bhwnd, hwnd, bx, by, bw, bh, c.SWP_NOACTIVATE)
+                                            if done:
+                                                round_window(bhwnd, bw, bh, max(0, radius - inset))
+
+                                try:
+                                    self._on_ui(step)
+                                except Exception:
+                                    return
+                                if t >= 1.0:
+                                    if gen == self._resize_gen and self.glass_visible:
+                                        self._glass(True)
+                                    return
+                                time.sleep(1 / 60)
+
+                    threading.Thread(target=glide, daemon=True).start()
+                    return
+
+            self._resize_gen += 1
+            self._on_ui(lambda: self._apply_rect(hwnd, rect, scale))
+            self._last_rect = rect
+            if self.glass_visible:
+                self._glass(True)
 
     def present(self):
-        with self.transition:
+        with _pm_v2_dpi(), self.transition:
             if not self.owner or not self.window:
                 return
             source = self.source

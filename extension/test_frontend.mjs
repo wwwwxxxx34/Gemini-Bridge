@@ -21,5 +21,6 @@ await import("./tests/completion.mjs");
 await import("./tests/lexical.mjs");
 await import("./tests/progress.mjs");
 await import("./tests/timeline.mjs");
+await import("./tests/issue76.mjs");
 await import("./test_notifications.mjs");
 console.log("[test_frontend] ALL PASSED");

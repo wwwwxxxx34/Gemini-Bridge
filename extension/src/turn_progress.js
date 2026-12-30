@@ -8,6 +8,8 @@ export const TURN_PROGRESS_MAX_TEXT_LEN = 420;
 export const TURN_PROGRESS_MAX_DETAIL_LEN = 320;
 export const TURN_PROGRESS_WINDOW_PAD_MS = 2000;
 export const TURN_PROGRESS_STALE_LIVE_MS = 15 * 60 * 1000;
+export const TURN_PROGRESS_NOTE_TTL_MS = 30 * 60 * 1000;
+export const TURN_PROGRESS_RESUME_WINDOW_MS = 60 * 1000;
 export const TURN_PROGRESS_FINISH_DEBOUNCE_MS = 800;
 
 export const IGNORED_TOOL_ACTIONS = new Set([
@@ -798,10 +800,23 @@ export class TurnProgressTracker {
         if (!n || !n.id || !n.text) return false;
         if (n.scope === "session" && !this._matchesSession(n.sessionPath, curPath)) return false;
         const id = String(n.id);
+        const alreadyInTurn = noteById.has(id);
         if (this.claimedNoteIds.has(id) && !turn.claimedNoteIds.includes(id)) return false;
         const ts = n.createdAt ? Date.parse(n.createdAt) : NaN;
         if (!Number.isFinite(ts)) return false;
-        if (n.status === "cancelled" && !noteById.has(id)) return false;
+        if (!alreadyInTurn && (n.status === "cancelled" || n.status === "expired" || n.status === "unassigned")) {
+          return false;
+        }
+        // 全局广播防串台：不认领已超后端 30 分钟 TTL 或送达时间早于当前轮次的历史广播
+        if (!alreadyInTurn && n.scope === "global") {
+          if (now - ts > TURN_PROGRESS_NOTE_TTL_MS) return false;
+          if (n.status === "delivered" && n.deliveredAt) {
+            const deliveredTs = Date.parse(n.deliveredAt);
+            if (Number.isFinite(deliveredTs) && (deliveredTs < winStart || deliveredTs > winEnd)) {
+              return false;
+            }
+          }
+        }
         return ts >= winStart && ts <= winEnd;
       })
       .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
@@ -873,7 +888,11 @@ export class TurnProgressTracker {
     this.cancelFinishDebounce();
     turn.status = "finished";
     turn.endedAt = now;
-    turn.elapsedMs = Math.max(0, turn.endedAt - turn.startedAt);
+    turn.elapsedMs = Number.isFinite(turn._resumedAt)
+      ? Math.max(0, (turn._baseElapsedMs || 0) + Math.max(0, now - turn._resumedAt))
+      : Math.max(0, turn.endedAt - turn.startedAt);
+    delete turn._baseElapsedMs;
+    delete turn._resumedAt;
     if (context) {
       this._claimIntoTurn(turn, { ...context, now });
     }
@@ -965,7 +984,28 @@ export class TurnProgressTracker {
       const alreadyFrozen = this.turns.find(
         (t) => t.turnKey === latestId.turnKey && t.status === "finished"
       );
-      if (!alreadyFrozen || busyNow || unclaimedRecentProgress.length > 0) {
+      const hasPendingSend = this.pendingTurnStart !== null && now - this.pendingTurnStart <= 30000;
+      const hasUnansweredUserTurn = Array.isArray(userTurns) && userTurns.length > respList.length;
+      if (alreadyFrozen) {
+        // 历史会话追问、新 model-response 尚未挂载时，绝不复活或清空旧冻结轮次，也不消费 pendingTurnStart
+        const withinResumeWindow =
+          alreadyFrozen.endedAt === null || now - alreadyFrozen.endedAt <= TURN_PROGRESS_RESUME_WINDOW_MS;
+        const canResumeFrozen =
+          !hasPendingSend &&
+          !hasUnansweredUserTurn &&
+          withinResumeWindow &&
+          Boolean(latestRespBusy || unclaimedRecentProgress.length > 0 || hasActiveCall || domMcpCalling);
+        if (canResumeFrozen) {
+          // 同一响应短时间内续传恢复为 live，按增量累加耗时，避免把空闲间隔计入用时
+          alreadyFrozen._baseElapsedMs = Number.isFinite(alreadyFrozen.elapsedMs)
+            ? alreadyFrozen.elapsedMs
+            : Math.max(0, (alreadyFrozen.endedAt ?? now) - alreadyFrozen.startedAt);
+          alreadyFrozen._resumedAt = now;
+          alreadyFrozen.status = "live";
+          alreadyFrozen.endedAt = null;
+          this.activeTurn = alreadyFrozen;
+        }
+      } else if (busyNow || unclaimedRecentProgress.length > 0 || respGrew || genStarted || hasPendingSend) {
         const fromSend = this.pendingTurnStart !== null;
         let startTs = fromSend ? this.pendingTurnStart : now;
         if (!fromSend) {
@@ -984,35 +1024,27 @@ export class TurnProgressTracker {
           }
         }
         this.pendingTurnStart = null;
-
-        if (alreadyFrozen) {
-          // 同一响应继续流式更新时恢复为 live
-          alreadyFrozen.status = "live";
-          alreadyFrozen.endedAt = null;
-          this.activeTurn = alreadyFrozen;
-        } else {
-          const newTurn = {
-            turnKey: latestId.turnKey,
-            turnIndex: latestId.turnIndex,
-            queryHash: latestId.queryHash,
-            status: "live",
-            startedAt: startTs,
-            startedFromSend: fromSend,
-            endedAt: null,
-            elapsedMs: 0,
-            latestProgressId: "",
-            stage: "explore",
-            step: "",
-            needAttention: false,
-            plan: [],
-            timeline: [],
-            claimedProgressIds: [],
-            claimedToolIds: [],
-            claimedNoteIds: [],
-          };
-          this.turns.push(newTurn);
-          this.activeTurn = newTurn;
-        }
+        const newTurn = {
+          turnKey: latestId.turnKey,
+          turnIndex: latestId.turnIndex,
+          queryHash: latestId.queryHash,
+          status: "live",
+          startedAt: startTs,
+          startedFromSend: fromSend,
+          endedAt: null,
+          elapsedMs: 0,
+          latestProgressId: "",
+          stage: "explore",
+          step: "",
+          needAttention: false,
+          plan: [],
+          timeline: [],
+          claimedProgressIds: [],
+          claimedToolIds: [],
+          claimedNoteIds: [],
+        };
+        this.turns.push(newTurn);
+        this.activeTurn = newTurn;
       }
     }
 
@@ -1049,7 +1081,9 @@ export class TurnProgressTracker {
 
       if (busyNow) {
         this.cancelFinishDebounce();
-        this.activeTurn.elapsedMs = Math.max(0, now - this.activeTurn.startedAt);
+        this.activeTurn.elapsedMs = Number.isFinite(this.activeTurn._resumedAt)
+          ? Math.max(0, (this.activeTurn._baseElapsedMs || 0) + Math.max(0, now - this.activeTurn._resumedAt))
+          : Math.max(0, now - this.activeTurn.startedAt);
       } else {
         // 触发 700~900ms 防抖结束确认
         if (this.finishDebounceMs <= 0) {

@@ -278,7 +278,7 @@ MESSAGES = {
     "workspace.connection_changed": "The local helper connection changed. Refresh and try again.",
     "workspace.default_boolean": "The default workspace option must be a boolean.",
     "workspace.id_conflict": "This workspace ID is taken or the workspace list is full.",
-    "workspace.id_format": "Workspace IDs must use 1–64 ASCII letters, digits, hyphens, or underscores.",
+    "workspace.id_format": "Workspace IDs must use 1–64 letters, digits, hyphens, or underscores.",
     "workspace.invalid_id": "Invalid workspace ID format.",
     "workspace.invalid_request": "Invalid local request parameters.",
     "workspace.not_found": "Workspace “{project_id}” does not exist or was removed.",
