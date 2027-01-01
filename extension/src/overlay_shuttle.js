@@ -6,7 +6,7 @@ import {
 } from "./overlay_page.js";
 
 export function createShuttle({
-  transport, desktop, toolbarOnly, state, topHost, bottomHost, topRoot, bottomRoot,
+  transport, desktop, toolbarOnly, state, topHost, bottomHost, badgeHost, topRoot, bottomRoot,
   applyIslandCompactInPlace, setTheme, bindSentHomeTicket, markChatPathActivated,
   prefersReducedMotion, syncConnectorActiveState, renderTop, getActiveMcpSignal,
   ensureRunningPoll, refreshAll, live,
@@ -505,7 +505,7 @@ export function createShuttle({
     }
 
     clearTimeout(live.islandHoverTimer);
-    if (targetIsHome) state.islandExpanded = false;
+    if (targetIsHome) state.islandExpanded = true;
 
     const barEl = bottomRoot.querySelector(".gb-bar");
     if (barEl) {
@@ -702,7 +702,7 @@ export function createShuttle({
       cancelShuttle();
       lastStableRect = null;
       live.lastBounds = "";
-      state.islandExpanded = live.islandHovered = false;
+      live.islandHovered = false;
       clearTimeout(live.islandHoverTimer);
       if (!layout) {
         bottomHost.style.visibility = "hidden";
@@ -826,6 +826,7 @@ export function createShuttle({
     // 2) 真实 Gemini 网页：挂载到 document.body，静止时严控 z-index 低于原生弹窗，穿梭时临时置顶并用弹性弹簧飞行
     if (topHost.parentElement !== document.body) document.body.append(topHost);
     if (bottomHost.parentElement !== document.body) document.body.append(bottomHost);
+    if (badgeHost && badgeHost.parentElement !== document.body) document.body.append(badgeHost);
     const baseZ = cachedBaseZ;
     const topZ = baseZ + 4;
     const vw = window.innerWidth;
@@ -922,6 +923,16 @@ export function createShuttle({
       if (topRoot.style.getPropertyValue("--gb-top-max-h") !== `${maxDrawerH}px`) {
         topRoot.style.setProperty("--gb-top-max-h", `${maxDrawerH}px`);
       }
+      if (badgeHost) {
+        const badgeBottom = chatBarLift > 0
+          ? vh - dock.top + 8
+          : Math.round(Math.min(Math.max(52, vh - pillRect.top + 6), Math.max(52, vh - 42)));
+        const badgeLeft = Math.round(Math.max(12, Math.min(pillLeft + 10, vw - 220)));
+        const nextBadgeCss =
+          `position:fixed;left:${badgeLeft}px;bottom:${badgeBottom}px;width:auto;` +
+          `z-index:${topZ};margin:0;box-sizing:border-box;pointer-events:none;`;
+        if (badgeHost.style.cssText !== nextBadgeCss) badgeHost.style.cssText = nextBadgeCss;
+      }
 
       // 跨文档跳转/整页重载接力：若刚从另一形态跳转回来，首次挂载即续播平滑穿梭动画
       if (!handoffChecked && !hasInitialAnchor) {
@@ -981,6 +992,9 @@ export function createShuttle({
       lastIsHomeMode = homeUrl;
       const centerX = estimateMainCenterX(document, vw);
 
+      if (badgeHost && badgeHost.style.cssText !== "display:none;") {
+        badgeHost.style.cssText = "display:none;";
+      }
       if (homeUrl) {
         const drawerWidth = Math.round(Math.min(680, vw - 28));
         const drawerLeft = Math.round(Math.max(12, Math.min(centerX - drawerWidth / 2, vw - drawerWidth - 12)));

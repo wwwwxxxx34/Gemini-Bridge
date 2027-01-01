@@ -266,11 +266,18 @@ import { MockElement, makeDoc } from "./dom.mjs";
     const ticketShadow = ticketScene.doc.querySelector('[data-gemini-bridge-host="bottom"]')._shadow;
     assert.equal(ticketShadow.querySelector('[data-action="fill-chat-ticket"]'), null, "底栏不再单独渲染小钥匙按钮");
     const greenBtn = ticketShadow.querySelector('[data-action="activate-connector"]');
-    greenBtn.dispatchEvent({ type: "click", isTrusted: true });
+    greenBtn.dispatchEvent({ type: "click", isTrusted: true, shiftKey: false });
     await new Promise(resolve => setTimeout(resolve, 180));
-    assert.ok(ticketScene.editor.value.includes("\ufeffGemini Bridge\ufeff"), "点击绿色按钮应同时挂载工具芯片");
-    assert.ok(ticketScene.editor.value.includes("会话编号：" + token), "点击绿色按钮应填入会话凭证");
+    assert.ok(ticketScene.editor.value.includes("\ufeffGemini Bridge\ufeff"), "点击绿色按钮应挂载工具芯片");
+    assert.ok(!ticketScene.editor.value.includes("会话编号：" + token), "已绑定对话页普通点击绿色按钮应仅挂工具，不再重注会话凭证");
     assert.ok(ticketScene.editor.value.includes("这是新草稿"), "点击绿色按钮应保留原有草稿内容");
+    ticketScene.editor.value = "这是新草稿";
+    const greenBtn2 = ticketScene.doc.querySelector('[data-gemini-bridge-host="bottom"]')._shadow.querySelector('[data-action="activate-connector"]');
+    greenBtn2.dispatchEvent({ type: "click", isTrusted: true, shiftKey: true });
+    await new Promise(resolve => setTimeout(resolve, 180));
+    assert.ok(ticketScene.editor.value.includes("\ufeffGemini Bridge\ufeff"), "Shift+点击绿色按钮应挂载工具芯片");
+    assert.ok(ticketScene.editor.value.includes("会话编号：" + token), "Shift+点击绿色按钮应强制重注会话凭证");
+    assert.ok(ticketScene.editor.value.includes("这是新草稿"), "Shift+点击绿色按钮应保留原有草稿内容");
     ticketOverlay.destroy();
   }
 

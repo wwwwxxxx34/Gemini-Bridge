@@ -36,8 +36,9 @@ from .project_tree import add_search
 
 _WINDOWS_SCREENSHOT_INSTRUCTIONS = (
     "Use list_windows to discover exact visible Windows window titles before calling window_screenshot. "
-    "window_screenshot returns file metadata. To inspect the capture, use read_image if your client renders MCP image content, "
-    "or create_download_url otherwise. "
+    "window_screenshot returns file metadata including a one-time download_url. "
+    "To inspect the capture visually, use read_image if your client renders MCP image content; "
+    "otherwise, when visual content is needed and you have a sandbox, fetch the returned download_url into the sandbox and inspect it there (skip downloading when metadata alone suffices). "
     "Do not copy the file into the project. Do not infer image content from metadata. "
 )
 

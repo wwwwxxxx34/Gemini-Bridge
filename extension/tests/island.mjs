@@ -83,53 +83,38 @@ import { MockElement, makeBtn, makeDoc } from "./dom.mjs";
   };
   const getHomeHost = () => globalThis.document.querySelector('[data-gemini-bridge-host="bottom"]');
 
-  // 5A. 首页初次挂载即进入对称紧凑灵动岛：右侧抽屉区保留在 DOM 中但默认收拢隐藏（供双向抽屉过渡），不向对话/任务旁插破坏对称的浮动 Bridge 按钮
+  // 5A. 首页初次挂载即保持顶部灵动岛展开态：右侧按钮区直接可见，不向对话/任务旁插破坏对称的浮动 Bridge 按钮
   let bar = getHomeBar();
   const initialBarRef = bar;
   assert.ok(bar, "首页应渲染灵动岛");
   assert.equal(bar.getAttribute("data-island"), "true", "首页应处于顶部灵动岛态");
-  assert.equal(bar.getAttribute("data-island-compact"), "true", "首页空闲时灵动岛应默认收拢");
+  assert.equal(bar.getAttribute("data-island-compact"), "false", "首页灵动岛应默认保持展开");
   const brandEl = bar.querySelector(".gb-brand-pill");
   const extraEl = bar.querySelector(".gb-island-extra");
-  assert.equal(brandEl?.querySelector("img"), null, "收拢灵动岛不应渲染项目图标");
+  assert.equal(brandEl?.querySelector("img"), null, "灵动岛品牌区不应渲染项目图标");
   assert.equal(brandEl.textContent.trim(), "Gemini Bridge", `品牌区应严格为名称（不含图标与状态点），实际: ${brandEl.textContent}`);
-  assert.equal(brandEl.querySelector(".gb-dot"), null, "品牌区内部不应挂状态点，避免收拢态偏左");
+  assert.equal(brandEl.querySelector(".gb-dot"), null, "品牌区内部不应挂状态点");
   assert.ok(extraEl, "右侧抽屉区应采用同节点结构挂载在灵动岛内");
-  assert.equal(extraEl.getAttribute("aria-hidden"), "true", "收拢态右侧抽屉区应对外隐藏");
+  assert.equal(extraEl.getAttribute("aria-hidden"), "false", "默认展开态右侧按钮区应对外可见");
+  assert.ok(bar.querySelector(".gb-bar-right"), "默认展开后应直接显示右侧按钮栏");
+  assert.equal(bar.querySelector('[data-action="open-records"]'), null, "底栏已移除重复的最近记录时钟按钮");
+  assert.ok(bar.querySelector('[data-action="open-settings"]') && bar.textContent.includes("pwqa"), "展开后应显示项目权限设置入口");
   assert.equal(
     globalThis.document.querySelector("[data-gb-bridge-mode-btn]"),
     null,
     "首页不应在对话/任务旁额外挂载破坏居中对称的 Bridge 浮动按钮"
   );
 
-  // 5B. 点击收拢灵动岛：同节点原位展开显示记录和项目权限设置（不销毁重建 .gb-bar）
-  const compactWidth = parseFloat(getHomeHost().style.width);
-  bar.click();
-  bar = getHomeBar();
-  assert.equal(bar, initialBarRef, "展开灵动岛应复用同一个 .gb-bar 节点，保证 CSS 抽屉过渡连续");
-  assert.equal(bar.getAttribute("data-island-compact"), "false", "点击后灵动岛应展开");
-  assert.equal(bar.querySelector(".gb-island-extra")?.getAttribute("aria-hidden"), "false", "展开后右侧抽屉区应显露");
-  assert.ok(bar.querySelector(".gb-bar-right"), "展开后应显示右侧按钮栏");
-  assert.equal(bar.querySelector('[data-action="open-records"]'), null, "底栏已移除重复的最近记录时钟按钮");
-  assert.ok(bar.querySelector('[data-action="open-settings"]') && bar.textContent.includes("pwqa"), "展开后应显示项目权限设置入口");
+  // 5B. 鼠标移出后仍保持常驻展开，不自动收拢
   const expandedWidth = parseFloat(getHomeHost().style.width);
-  assert.ok(expandedWidth > compactWidth, `展开宽度应大于收拢宽度（${expandedWidth} vs ${compactWidth}）`);
-
-  // 5B-2. 鼠标移出收回：同样复用同一个 .gb-bar 节点且保留右侧抽屉区在 DOM 内完成平滑收合，绝不瞬间删除 DOM
   const bottomRoot = getHomeHost()._shadow?.querySelector(".gb-root");
   for (const fn of [...(bottomRoot?._listeners?.get("mouseleave") ?? [])]) fn({ type: "mouseleave" });
   await new Promise((r) => setTimeout(r, 380));
   bar = getHomeBar();
-  assert.equal(bar, initialBarRef, "鼠标移开收回时必须保留同一个 .gb-bar 节点以播放抽屉收合动画");
-  assert.equal(bar.getAttribute("data-island-compact"), "true", "移开后应切回收拢态");
-  assert.ok(bar.querySelector(".gb-island-extra"), "收回后右侧抽屉区仍留在 DOM 中供平滑淡出与收合，不能瞬间删除");
-  assert.equal(bar.querySelector(".gb-island-extra").getAttribute("aria-hidden"), "true", "收回后右侧抽屉区应标记隐藏");
-  const collapsedWidth = parseFloat(getHomeHost().style.width);
-  assert.equal(collapsedWidth, compactWidth, `收回宽度应平滑回到原收拢宽度（${collapsedWidth} vs ${compactWidth}）`);
-  assert.ok(
-    (getHomeHost().style.transition || "").includes("320ms"),
-    `收回过渡应使用无下冲抽屉收合缓动，实际: ${getHomeHost().style.transition}`
-  );
+  assert.equal(bar, initialBarRef, "鼠标移开后应保持同一个 .gb-bar 节点");
+  assert.equal(bar.getAttribute("data-island-compact"), "false", "鼠标移开后灵动岛仍应保持展开态");
+  assert.equal(bar.querySelector(".gb-island-extra")?.getAttribute("aria-hidden"), "false", "鼠标移开后右侧按钮区仍应可见");
+  assert.equal(parseFloat(getHomeHost().style.width), expandedWidth, "鼠标移开后灵动岛宽度应保持不变");
 
   // 5C. 打开设置抽屉再关闭并移出 -> 活跃调用自动撑开并带停止按钮
   homeOverlay.openDrawer("settings");
@@ -345,11 +330,10 @@ import { MockElement, makeBtn, makeDoc } from "./dom.mjs";
       }
     }
     assert.ok(upYs.some((y) => y > 80 && y < 780), `返程应有清晰中间上飞帧，实测: ${upYs.slice(0, 14).join(",")}`);
-    assert.ok(sawReturningAttr, "返程前半段应开启平滑淡出态 data-shuttle-returning=true");
     assert.equal(parseTranslateY(bottomHost), 14, `返程落地应精确回到顶部 14px，实际: ${parseTranslateY(bottomHost)}`);
     const landedBar = bottomHost._shadow?.querySelector(".gb-bar");
     assert.equal(landedBar?.getAttribute("data-island"), "true", "返程落地后应为灵动岛态");
-    assert.equal(landedBar?.getAttribute("data-island-compact"), "true", "返程落地后应切回对称紧凑小药丸");
+    assert.equal(landedBar?.getAttribute("data-island-compact"), "false", "返程落地后应保持常驻展开");
     assert.equal(landedBar?.getAttribute("data-shuttle-returning"), null, "返程落地后应清除 returning 过渡标记");
 
     // 6C. 模拟对话页跨文档重载返回首页（sessionStorage 坐标接力）：新挂载即从底部飞回顶部
@@ -616,5 +600,216 @@ import { MockElement, makeBtn, makeDoc } from "./dom.mjs";
     globalThis.getComputedStyle = origGetCS;
     globalThis.window.addEventListener = origWinAdd;
     globalThis.window.removeEventListener = origWinRem;
+  }
+}
+
+// ---------- 测试 7：激活凭证后的输入框工作区胶囊提示 + 非默认工作区开新对话过渡期不闪回默认 ----------
+{
+  const editor = new MockElement("div", { role: "textbox", contenteditable: "true" });
+  const pill = new MockElement("input-area-v2", { class: "text-input-field" }).append(editor);
+  pill._rect = { left: 320, top: 420, width: 720, height: 64, right: 1040, bottom: 484 };
+  const doc = makeDoc(pill);
+  const prevDoc = globalThis.document;
+  globalThis.document = doc;
+  globalThis.window.location = { pathname: "/app" };
+  globalThis.location = globalThis.window.location;
+
+  let dash = {
+    service: { state: "ready", version: "1.0.0", port: 47645 },
+    enforcement: "active",
+    mode: "local",
+    capabilities: { sessionProjects: true, sessionTickets: true },
+    plugins: [],
+    connections: [{ id: "conn_1", label: "Gemini" }],
+    projects: [
+      { id: "default-proj", path: "/tmp/default-proj", tasks: [], isDefault: true },
+      { id: "test-web", path: "/tmp/test-web", tasks: [], isDefault: false },
+    ],
+    policies: [
+      { projectId: "default-proj", revision: 1, policy: { connectionId: "conn_1", read: "allow", write: "ask", delete: "ask", push: "deny", power: "deny", command: "allow", commandAllowPrefixes: [], tasks: {}, plugins: {} } },
+      { projectId: "test-web", revision: 1, policy: { connectionId: "conn_1", read: "allow", write: "ask", delete: "ask", push: "deny", power: "deny", command: "allow", commandAllowPrefixes: [], tasks: {}, plugins: {} } },
+    ],
+    chatSessions: [],
+    pendingCount: 0,
+    activeCalls: [],
+    lastToolCall: null,
+  };
+
+  let claimResolve = null;
+  const transport = {
+    mode: "extension",
+    iconUrl: "moz-extension://test/icon.svg",
+    getDashboard: async () => structuredClone(dash),
+    listApprovals: async () => ({ items: [] }),
+    listActivity: async () => ({ items: [], nextCursor: null }),
+    saveProjectPolicy: async () => ({}),
+    decideApproval: async () => ({}),
+    stopCall: async () => ({ stopped: true }),
+    getSkipWebConsent: async () => false,
+    setSkipWebConsent: async () => {},
+    onSkipWebConsentChange: () => () => {},
+    chatTicket: async (cid, path, token) => {
+      if (String(path).startsWith("draft:")) {
+        return { sessionToken: "GB-1111-2222-3333", project: "default-proj" };
+      }
+      return new Promise((resolve) => {
+        claimResolve = () => {
+          dash.chatSessions = [{ cid, path, project: "test-web", mode: "inherit" }];
+          resolve({ sessionToken: token, project: "test-web", mode: "inherit" });
+        };
+      });
+    },
+    setSessionProject: async (cid, path, project) => ({ cid, path, project }),
+  };
+
+  const ov = mountGeminiBridgeOverlay({ transport, shadowMode: "open" });
+  try {
+    await new Promise((r) => setTimeout(r, 30));
+    const getBadge = () => doc.querySelector('[data-gemini-bridge-host="composer-badge"]')?._shadow?.querySelector(".gb-composer-ws-badge");
+    const getSettingsText = () => doc.querySelector('[data-gemini-bridge-host="bottom"]')?._shadow?.querySelector('[data-action="open-settings"]')?.textContent || "";
+
+    assert.equal(getBadge(), null, "未激活凭证前，输入框左上角不应显示工作区胶囊");
+
+    // 先切到非默认工作区 test-web，再点击注入凭证（模拟在主页准备用非默认项目开聊）
+    ov.openDrawer("settings");
+    const topShadow = doc.querySelector('[data-gemini-bridge-host="top"]')._shadow;
+    const projBtn = topShadow.querySelector(".gb-proj-trigger");
+    assert.ok(projBtn, "设置抽屉应渲染工作区切换按钮");
+    projBtn.click();
+    const nonDefaultOpt = [...topShadow.querySelectorAll(".gb-proj-item")].find((el) => el.textContent.includes("test-web"));
+    assert.ok(nonDefaultOpt, "工作区菜单应包含非默认项目 test-web");
+    nonDefaultOpt.click();
+    await new Promise((r) => setTimeout(r, 20));
+    ov.openDrawer(null);
+
+    const activateBtn = doc.querySelector('[data-gemini-bridge-host="bottom"]')._shadow.querySelector('[data-action="activate-connector"]');
+    for (const fn of [...(activateBtn?._listeners?.get("click") ?? [])]) fn({ type: "click", isTrusted: true, stopPropagation() {} });
+    // 等待 triggerActivateConnector 超时回退并完成 fillCurrentChatTicket
+    for (let i = 0; i < 40 && !getBadge(); i++) {
+      await new Promise((r) => setTimeout(r, 50));
+    }
+
+    let badge = getBadge();
+    assert.ok(badge, "注入激活凭证后，输入框左上角应显示工作区提示胶囊");
+    assert.ok(badge.textContent.includes("test-web"), `胶囊应显示当前工作区 test-web，实际: ${badge.textContent}`);
+    assert.equal(badge.getAttribute("data-non-default"), "true", "非默认工作区胶囊应带高亮标记");
+
+    // 点击胶囊应就地弹出轻量工作区切换浮层，绝不拉出顶部「权限设置」大抽屉
+    badge.click();
+    const badgeShadow = doc.querySelector('[data-gemini-bridge-host="composer-badge"]')._shadow;
+    assert.ok(badgeShadow.querySelector(".gb-composer-ws-menu"), "点击工作区胶囊应就地弹出轻量切换浮层");
+    assert.equal(doc.querySelector('[data-gemini-bridge-host="top"]')._shadow.querySelector(".gb-drawer"), null, "点击工作区胶囊不应唤起顶部设置大抽屉");
+    const defaultItem = [...badgeShadow.querySelectorAll(".gb-composer-ws-item")].find((el) => el.textContent.includes("default-proj"));
+    assert.ok(defaultItem, "就地浮层应列出其他工作区选项");
+    defaultItem.click();
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(badgeShadow.querySelector(".gb-composer-ws-menu"), null, "点选工作区后轻量浮层应自动收起");
+    assert.ok(getBadge().textContent.includes("default-proj"), "点选后胶囊应实时更新为 default-proj");
+
+    // 切回非默认工作区 test-web，再验证打开顶部抽屉时胶囊自动避让隐藏
+    getBadge().click();
+    const testWebItem = [...badgeShadow.querySelectorAll(".gb-composer-ws-item")].find((el) => el.textContent.includes("test-web"));
+    testWebItem.click();
+    await new Promise((r) => setTimeout(r, 20));
+    assert.ok(getBadge().textContent.includes("test-web"), "切回后胶囊应显示 test-web");
+
+    ov.openDrawer("settings");
+    assert.equal(getBadge(), null, "手动打开顶部设置抽屉时，胶囊应自动避让隐藏避免叠层");
+    ov.openDrawer(null);
+    assert.ok(getBadge()?.textContent.includes("test-web"), "关闭顶部抽屉后，主页胶囊应恢复显示");
+
+    // 模拟发送消息后 URL 从 /app 跳转到 /app/newchat123，但后端 chatTicket 认领尚未返回（过渡空窗期）
+    globalThis.location.pathname = "/app/newchat123";
+    const sentTurn = new MockElement("user-query", {}, "会话编号：GB-1111-2222-3333");
+    doc.body.append(sentTurn);
+    await ov.refresh(false);
+
+    assert.ok(getSettingsText().includes("test-web"), `跳转到新对话过渡期底栏绝不能闪回默认工作区，实际: ${getSettingsText()}`);
+    assert.equal(getBadge(), null, "开始对话进入对话页后，输入框左上角的工作区胶囊应自动隐藏");
+
+    if (claimResolve) claimResolve();
+    await new Promise((r) => setTimeout(r, 30));
+  } finally {
+    ov.destroy();
+    globalThis.document = prevDoc;
+  }
+}
+
+// ---------- 测试 8：已绑定会话对话页二次点击激活仅挂工具，Shift+点击才强制重注凭证 ----------
+{
+  const editor = new MockElement("div", { role: "textbox", contenteditable: "true" });
+  const pill = new MockElement("input-area-v2", { class: "text-input-field" }).append(editor);
+  pill._rect = { left: 320, top: 640, width: 720, height: 64, right: 1040, bottom: 704 };
+  const doc = makeDoc(pill);
+  const prevDoc = globalThis.document;
+  globalThis.document = doc;
+  globalThis.window.location = { pathname: "/app/bound-chat-1" };
+  globalThis.location = globalThis.window.location;
+
+  let ticketCalls = 0;
+  const dash = {
+    service: { state: "ready", version: "1.0.0", port: 47645 },
+    enforcement: "active",
+    mode: "local",
+    capabilities: { sessionProjects: true, sessionTickets: true },
+    plugins: [],
+    connections: [{ id: "conn_1", label: "Gemini" }],
+    projects: [{ id: "default-proj", path: "/tmp/default-proj", tasks: [], isDefault: true }],
+    policies: [
+      { projectId: "default-proj", revision: 1, policy: { connectionId: "conn_1", read: "allow", write: "ask", delete: "ask", push: "deny", power: "deny", command: "allow", commandAllowPrefixes: [], tasks: {}, plugins: {} } },
+    ],
+    chatSessions: [{ cid: "conn_1", path: "/app/bound-chat-1", project: "default-proj", mode: "inherit" }],
+    pendingCount: 0,
+    activeCalls: [],
+    lastToolCall: null,
+  };
+  const transport = {
+    mode: "extension",
+    iconUrl: "moz-extension://test/icon.svg",
+    getDashboard: async () => structuredClone(dash),
+    listApprovals: async () => ({ items: [] }),
+    listActivity: async () => ({ items: [], nextCursor: null }),
+    saveProjectPolicy: async () => ({}),
+    decideApproval: async () => ({}),
+    stopCall: async () => ({ stopped: true }),
+    getSkipWebConsent: async () => false,
+    setSkipWebConsent: async () => {},
+    onSkipWebConsentChange: () => () => {},
+    chatTicket: async () => {
+      ticketCalls += 1;
+      return { sessionToken: "GB-9999-8888-7777", project: "default-proj" };
+    },
+  };
+
+  const ov = mountGeminiBridgeOverlay({ transport, shadowMode: "open" });
+  try {
+    await new Promise((r) => setTimeout(r, 30));
+    const getBtn = () => doc.querySelector('[data-gemini-bridge-host="bottom"]')._shadow.querySelector('[data-action="activate-connector"]');
+    const btn = getBtn();
+    assert.ok(btn, "已绑定对话页应渲染激活按钮");
+    assert.ok((btn.getAttribute("title") || "").includes("Shift"), `已绑定对话页按钮提示应包含 Shift 兜底说明，实际: ${btn.getAttribute("title")}`);
+
+    // 普通点击：只尝试挂载 @连接器，不调用 chatTicket
+    const isBtnBusy = () => {
+      const el = getBtn();
+      return Boolean(el && (el.disabled || el.getAttribute("disabled") != null));
+    };
+    for (const fn of [...(btn._listeners?.get("click") ?? [])]) fn({ type: "click", isTrusted: true, shiftKey: false, stopPropagation() {} });
+    for (let i = 0; i < 80 && isBtnBusy(); i++) {
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    assert.equal(ticketCalls, 0, "已绑定对话页普通点击激活不应再调用 chatTicket 重注凭证");
+
+    // Shift + 点击：强制重注凭证（清空 MockElement 残留文本，模拟干净草稿）
+    editor.replaceChildren();
+    const btn2 = getBtn();
+    for (const fn of [...(btn2._listeners?.get("click") ?? [])]) fn({ type: "click", isTrusted: true, shiftKey: true, stopPropagation() {} });
+    for (let i = 0; i < 80 && ticketCalls === 0; i++) {
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    assert.ok(ticketCalls >= 1, "已绑定对话页按住 Shift+点击 应强制调用 chatTicket 重注凭证");
+  } finally {
+    ov.destroy();
+    globalThis.document = prevDoc;
   }
 }

@@ -9,7 +9,7 @@ import { isExtensionContextInvalidated } from "./overlay_web_cards.js";
 export function createBar({
   transport, desktop, toolbarOnly, state, effectiveConnectorName, bottomRoot, particleLayer,
   setIslandExpanded, showToast, openOrToggleDrawer,
-  fillCurrentChatTicket, isConnectorActiveNow, syncNoteCountDisplay, triggerActivateConnector,
+  fillCurrentChatTicket, isConnectorActiveNow, isChatSessionAlreadyBound, syncNoteCountDisplay, triggerActivateConnector,
   canAddWorkspace, shuttleState, syncAnchors, activeApprovals, submitStopCall, currentChatPath,
   currentChatSession, renderTop, getActiveMcpSignal, renderAll, live,
 }) {
@@ -211,6 +211,7 @@ export function createBar({
       const isActivated = isConnectorActiveNow();
       const targetConnName = effectiveConnectorName();
       const canFillTicket = dash?.capabilities?.sessionTickets && (toolbarOnly ? transport.supportsTickets : transport.chatTicket);
+      const isBoundChat = Boolean(isChatSessionAlreadyBound?.());
       const compactActivated = isActivated && !state.activatingConnector;
       const morphElapsed = state.activateMorph
         ? Math.max(0, performance.now() - state.activateMorph.startedAt)
@@ -249,7 +250,9 @@ export function createBar({
           disabled: state.activatingConnector,
           title: isActivated
             ? canFillTicket
-              ? tr("overlay.barFillTicketTitle")
+              ? isBoundChat
+                ? tr("overlay.barReattachToolTitle")
+                : tr("overlay.barFillTicketTitle")
               : tr("overlay.barActivatedTitle", { name: targetConnName })
             : canFillTicket
               ? tr("overlay.barActivateWithTicketTitle")
@@ -265,15 +268,18 @@ export function createBar({
       }
       activateBtn.addEventListener("click", (event) => {
         if ((toolbarOnly || (transport.mode === "extension" && dash?.capabilities?.sessionTickets)) && !event.isTrusted) return;
+        const forceTicket = Boolean(event?.shiftKey);
         if (!canFillTicket || toolbarOnly) {
-          triggerActivateConnector();
+          triggerActivateConnector("", { forceTicket });
           return;
         }
         const pathname = location.pathname;
         const cid = state.selectedConnectionId;
-        triggerActivateConnector()
+        const skipFallbackTicket = !forceTicket && Boolean(isChatSessionAlreadyBound?.(pathname));
+        triggerActivateConnector("", { forceTicket })
           .then((res) => {
             if (live.destroyed || location.pathname !== pathname || state.selectedConnectionId !== cid) return;
+            if (skipFallbackTicket) return;
             if (res?.status === "menu_timeout" || res?.status === "not_found" || res?.status === "needs_choice") {
               return fillCurrentChatTicket(pathname, cid);
             }

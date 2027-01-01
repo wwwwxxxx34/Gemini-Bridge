@@ -297,7 +297,7 @@ def register_window_screenshot(ctx):
         window_title: Annotated[str, Field(min_length=1, max_length=512, pattern=r"^[^\x00-\x1f\x7f]+$")],
         project: str | None = None,
     ) -> CallToolResult:
-        """截取指定 Windows 窗口并返回文件信息（可先调用 list_windows 获取准确标题）。Capture a unique visible Windows window by exact title. Call list_windows first if unsure of the exact title. Pass screenshot_path directly to read_image. If pending, get the path from approval_status after approval."""
+        """截取指定 Windows 窗口并返回文件信息与一次性 download_url（可先调用 list_windows 获取准确标题）。Capture a unique visible Windows window by exact title. Call list_windows first if unsure of the exact title. To inspect the image visually, pass screenshot_path to read_image if your client renders MCP images, or download download_url into your sandbox and view it there (skip downloading if metadata alone suffices). If pending, get the result from approval_status after approval."""
         cid, scope, _ = ctx.current_call()
         await asyncio.to_thread(cleanup)
         lang = resolve_lang(load_ui_lang_pref(ctx.state))

@@ -227,7 +227,7 @@ def add_file_tools(
         default_path = (projects.config["projects"][projects.config["default"]]["root"] if projects
                         else home if root is None or root == Path("/") else root)
         result = {"filesystem_root": str(default_path), "file_tools_relative_to": str(default_path),
-                  "tools": "Files, project editing, registered tasks, and Git. For project images, use create_download_url or inspect locally; read_image returns MCP image content (rendering depends on client support)."}
+                  "tools": "Files, project editing, registered tasks, and Git. For project images, read_image returns MCP image content (rendering depends on client support); if visual inspection is needed and your client only shows metadata JSON, download via the returned download_url (or create_download_url) into your sandbox and view it there (skip downloading when metadata alone suffices)."}
         if projects is not None:
             result.update(projects.describe(project, worktree))
             result["filesystem_root"] = result["checkout"]
@@ -312,7 +312,7 @@ def add_file_tools(
         path: str,
         max_bytes: Annotated[int, Field(ge=1, le=MAX_IMAGE_BYTES)] = MAX_IMAGE_BYTES,
     ) -> list:
-        """Return MCP image content for a local project image or window_screenshot PNG（返回本机图片的 MCP 图像内容，是否可见取决于当前客户端是否支持渲染 MCP 图像；若客户端仅显示元数据 JSON，请改用 create_download_url）. Limits each call to 5 MiB."""
+        """Return MCP image content for a local project image or window_screenshot PNG（返回本机图片的 MCP 图像内容，是否可见取决于当前客户端是否支持渲染 MCP 图像；仅当需要查看画面内容且客户端只显示元数据 JSON 时，将返回的 download_url 或 create_download_url 下载到云端沙箱后查看；仅需元数据时无需下载）. Limits each call to 5 MiB."""
         permissions = getattr(mcp, "permissions", None)
         target = Path(permissions.current_call()[1].targets[0]) if permissions else get_path(path)
         return await asyncio.to_thread(
@@ -380,7 +380,7 @@ def add_file_tools(
             path: str,
             ttl_seconds: Annotated[int, Field(ge=30, le=3600)] = 600,
         ) -> dict:
-            """Create a one-time HTTPS download URL for a remote sandbox to fetch one local file."""
+            """Create a one-time HTTPS download URL for a remote sandbox to fetch one local file (when visual inspection of an image/PDF/media is needed and the client does not render MCP images, download into the sandbox and inspect it there; skip when metadata alone suffices)."""
             link = download_link(path, ttl_seconds)
             link["example_curl"] = f"curl -fsSL -o {shlex.quote(link['filename'])} {shlex.quote(link['download_url'])}"
             return link

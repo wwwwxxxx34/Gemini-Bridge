@@ -81,7 +81,20 @@ if (!(Test-Path $python)) {
 $backendSpec = if ($Desktop) { (Join-Path $repo 'backend') + '[desktop]' } else { Join-Path $repo 'backend' }
 $packages = @($backendSpec)
 if ($Web) { $packages += Join-Path $repo 'plugins\web' }
-Run $python (@('-m','pip','install') + $packages)
+$hasPip = $false
+try {
+    & $python -m pip --version *> $null
+    if ($LASTEXITCODE -eq 0) { $hasPip = $true }
+} catch {
+    $hasPip = $false
+}
+if ($hasPip) {
+    Run $python (@('-m','pip','install') + $packages)
+} elseif (Get-Command uv -ErrorAction SilentlyContinue) {
+    Run 'uv' (@('pip','install','--python',$python) + $packages)
+} else {
+    throw "Neither pip (in $python) nor uv was found to install Python packages."
+}
 if ($Desktop) {
     # 将独立桌面伴侣所需的只读前端静态资源与内置 Skill 同步进安装后的包目录
     $pkgRoot = (& $python -c "import gemini_bridge, pathlib; print(pathlib.Path(gemini_bridge.__file__).parent)").Trim()

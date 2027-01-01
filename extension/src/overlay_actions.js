@@ -207,8 +207,20 @@ export function createActions({
     if (!cid || isHomeUrlPath(curPath)) return null;
     const list = Array.isArray(dash?.chatSessions) ? dash.chatSessions : [];
     const session = list.find((s) => s.cid === cid && s.path === curPath);
+    if (session) return session;
+    const pendingHome = live.pendingHomeTicket;
+    if (
+      !desktop &&
+      pendingHome &&
+      pendingHome.cid === cid &&
+      (!pendingHome.path || pendingHome.path === curPath) &&
+      pendingHome.project &&
+      dash?.projects?.some((p) => p.id === pendingHome.project)
+    ) {
+      return { cid, path: curPath, project: pendingHome.project, pendingClaim: true };
+    }
     // 不同连接的私人助理都使用同一个路由，不能只凭路径套用另一连接的项目或模式。
-    if (desktop || session || isAgentUrlPath(curPath)) return session || null;
+    if (desktop || isAgentUrlPath(curPath)) return null;
     return list.find((s) => s.path === curPath) || null;
   }
 
@@ -294,6 +306,9 @@ export function createActions({
           state.pendingSessionProject = targetProject
             ? { cid, path: curPath, project: targetProject }
             : null;
+          if (live.pendingHomeTicket?.cid === cid) {
+            live.pendingHomeTicket.project = targetProject;
+          }
         } else {
           state.pendingSessionProject = null;
           if (!updated && curSess) {

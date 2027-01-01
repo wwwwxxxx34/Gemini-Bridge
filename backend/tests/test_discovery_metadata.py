@@ -113,6 +113,8 @@ class DiscoveryMetadataTests(unittest.TestCase):
         self.assertIn("list_windows", win_text)
         self.assertIn("window_screenshot", win_text)
         self.assertIn("use read_image if your client renders MCP image content", win_text)
+        self.assertIn("download_url", win_text)
+        self.assertIn("skip downloading when metadata alone suffices", win_text)
         for non_win in ("linux", "darwin"):
             other_text = server_instructions(non_win)
             self.assertNotIn("list_windows", other_text)

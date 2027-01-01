@@ -910,6 +910,7 @@ export default Object.freeze({
   "overlay.barActivateAria": "Activate tool: {name}",
   "overlay.barFillTicket": "Insert token",
   "overlay.barFillTicketTitle": "Re-attach tool & token: attach the connector and insert this session's token into your draft to send.",
+  "overlay.barReattachToolTitle": "Re-attach tool: insert @connector only (Shift+click to re-insert session token)",
   "overlay.barNotesAriaCount": "Notes ({count} queued)",
   "overlay.barNotesTitleCount": "Live notes: {count} queued for delivery",
   "overlay.barNotesTitle": "Live notes: send follow-up notes or steer instructions while Gemini is running",
@@ -934,4 +935,7 @@ export default Object.freeze({
   "overlay.notifyTestDenied": "Browser notifications are denied. Enable notifications for this browser in OS Settings.",
   "overlay.notifyTestFailed": "Failed to send notification: {reason}",
   "overlay.errNotConnected": "Not connected to local service",
+  "overlay.composerWsPrefix": "Workspace",
+  "overlay.composerWsNonDefault": "Custom",
+  "overlay.composerWsClickTitle": "Active chat workspace: {name} (click to switch)",
 });

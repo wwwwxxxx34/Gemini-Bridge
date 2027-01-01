@@ -910,6 +910,7 @@ export default Object.freeze({
   "overlay.barActivateAria": "激活工具：{name}",
   "overlay.barFillTicket": "填入凭证",
   "overlay.barFillTicketTitle": "重注工具与凭证：挂载当前工具并填入本会话凭证到草稿，由你发送。",
+  "overlay.barReattachToolTitle": "重新挂载工具：仅注入 @连接器 到输入框（按住 Shift 点击可重注凭证）",
   "overlay.barNotesAriaCount": "插话（{count} 条排队中）",
   "overlay.barNotesTitleCount": "中途插话：当前有 {count} 条排队等待送达",
   "overlay.barNotesTitle": "中途插话：向正在执行的 Gemini 发送补充或转向指令",
@@ -934,4 +935,7 @@ export default Object.freeze({
   "overlay.notifyTestDenied": "浏览器通知权限被禁用，请在系统设置中允许当前浏览器通知。",
   "overlay.notifyTestFailed": "无法发送桌面通知：{reason}",
   "overlay.errNotConnected": "未连接到本机服务",
+  "overlay.composerWsPrefix": "工作区",
+  "overlay.composerWsNonDefault": "非默认",
+  "overlay.composerWsClickTitle": "当前对话工作区：{name}（点击切换）",
 });
