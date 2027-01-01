@@ -30,13 +30,14 @@ function Invoke-Checked([string]$Program, [string[]]$Arguments, [string]$WorkDir
 }
 
 function Get-SelfAncestorPids {
-    $ids = New-Object 'System.Collections.Generic.HashSet[int]'
+    $ids = @{}
     $all = @{}
     foreach ($proc in (Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)) {
         $all[[int]$proc.ProcessId] = [int]$proc.ParentProcessId
     }
     $cur = $PID
-    while ($cur -gt 0 -and $ids.Add($cur)) {
+    while ($cur -gt 0 -and -not $ids.ContainsKey($cur)) {
+        $ids[$cur] = $true
         if ($all.ContainsKey($cur)) {
             $cur = $all[$cur]
         } else {
@@ -48,11 +49,11 @@ function Get-SelfAncestorPids {
 
 function Find-RunningBridgeProcesses {
     $skip = Get-SelfAncestorPids
-    $matches = New-Object System.Collections.Generic.List[object]
+    $found = @()
     $procs = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue
     foreach ($proc in $procs) {
         $procId = [int]$proc.ProcessId
-        if ($skip.Contains($procId)) { continue }
+        if ($skip.ContainsKey($procId)) { continue }
         $cmd = [string]$proc.CommandLine
         $name = [string]$proc.Name
         if ([string]::IsNullOrWhiteSpace($cmd)) { continue }
@@ -61,14 +62,14 @@ function Find-RunningBridgeProcesses {
         )
         $isUpdateScript = ($cmd -match '(?i)update\.(ps1|cmd)\b')
         if ($isBridgeCmd -and !$isUpdateScript) {
-            [void]$matches.Add([PSCustomObject]@{
+            $found += [PSCustomObject]@{
                 ProcessId   = $procId
                 Name        = $name
                 CommandLine = $cmd
-            })
+            }
         }
     }
-    return $matches
+    return ,$found
 }
 
 function Detect-RunMode($Processes) {
