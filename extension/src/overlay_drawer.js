@@ -810,7 +810,7 @@ export function createDrawer({
                 makeRow(
                   pl.name || pl.id,
                   pl.description || tr("overlay.pluginFallbackDesc", { key: pl.permissionKey }),
-                  draft.plugins?.[pl.permissionKey] ?? "deny",
+                  draft.plugins?.[pl.permissionKey] ?? (pl.defaultMode === "allow" || pl.defaultMode === "ask" ? pl.defaultMode : "deny"),
                   (v) => setPlugin(pl.permissionKey, v),
                   pl.risk === "high"
                 )

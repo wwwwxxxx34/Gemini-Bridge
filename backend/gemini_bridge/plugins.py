@@ -28,6 +28,7 @@ class PluginContext:
         self.cleanup = []
         self.shutdown = []
         self.metadata = []
+        self.default_modes = {}
 
     def current_call(self):
         return self.mcp.permissions.current_call()
@@ -71,9 +72,11 @@ class PluginContext:
             if selected is not None and point.name not in selected:
                 continue
             plugin = point.load()
+            default_mode = getattr(plugin, "default_mode", "deny")
             if (plugin.id in ids or plugin.permission_key in keys
                 or not re.fullmatch(r"[a-z][a-z0-9_-]{0,63}", plugin.permission_key)
-                or plugin.risk not in {"normal", "high"}):
+                or plugin.risk not in {"normal", "high"}
+                or default_mode not in {"deny", "ask", "allow"}):
                 raise ValueError(f"Invalid plugin registration: {point.name}")
             previous = {tool.name for tool in self.mcp._tool_manager.list_tools()}
             previous_scopes = set(self.tools)
@@ -83,7 +86,11 @@ class PluginContext:
                 raise ValueError(f"All tools of {point.name} need a registered authorization scope.")
             ids.add(plugin.id)
             keys.add(plugin.permission_key)
-            self.metadata.append({
+            self.default_modes[plugin.permission_key] = default_mode
+            meta = {
                 "id": plugin.id, "name": plugin.name, "description": plugin.description,
                 "permissionKey": plugin.permission_key, "risk": plugin.risk,
-            })
+            }
+            if default_mode != "deny":
+                meta["defaultMode"] = default_mode
+            self.metadata.append(meta)

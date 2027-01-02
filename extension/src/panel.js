@@ -214,7 +214,9 @@ function defaultPolicy(connectionId, project, installedPlugins = [], withCommand
   }
   const plugins = {};
   for (const pl of installedPlugins) {
-    if (pl?.permissionKey) plugins[pl.permissionKey] = "deny";
+    if (pl?.permissionKey) {
+      plugins[pl.permissionKey] = pl.defaultMode === "allow" || pl.defaultMode === "ask" ? pl.defaultMode : "deny";
+    }
   }
   const base = {
     connectionId,

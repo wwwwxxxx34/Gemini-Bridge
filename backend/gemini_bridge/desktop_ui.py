@@ -875,10 +875,14 @@ class DesktopBridgeApi:
     def attach_window(self, window) -> None:
         self._window = window
 
-    def dismiss_drawer(self):
+    def dismiss_drawer(self, *, keep_approval=False):
         if self._drawer:
+            if keep_approval:
+                with self._drawer.lock:
+                    if self._drawer.owner == "notification" or str(self._drawer.tab or "").startswith("approval:"):
+                        return
             self._drawer.dismiss()
-        elif self._window:
+        elif self._window and not keep_approval:
             self._window.destroy()
 
     def fit_drawer(self, height):

@@ -83,11 +83,12 @@ class Scope:
         impact = self.localized_impact(lang=lang, directory=directory)
         return (f"{impact} · {paths}" if paths else impact)[:2000]
 
-    def mode(self, policy):
+    def mode(self, policy, plugin_defaults=None):
+        defaults = plugin_defaults or {}
         modes = [
             policy.get("tasks", {}).get(p[5:], "deny")
             if p.startswith("task:")
-            else policy.get("plugins", {}).get(p[7:], "deny")
+            else policy.get("plugins", {}).get(p[7:], defaults.get(p[7:], "deny"))
             if p.startswith("plugin:")
             else policy.get(p, "deny")
             for p in self.permissions
@@ -315,8 +316,9 @@ def scoped_git(a, checkout, projects, *, directory=None):
 
 
 class Resolver:
-    def __init__(self, projects, store, plugin_tools):
+    def __init__(self, projects, store, plugin_tools, plugin_defaults=None):
         self.projects, self.store, self.plugin_tools = projects, store, plugin_tools
+        self.plugin_defaults = dict(plugin_defaults or {})
 
     def drive_root_disabled(self, spec):
         # Drive-root projects are unavailable until whole-disk access is allowed.
@@ -570,7 +572,7 @@ class Resolver:
         if any(children.values()):
             with self.store.read_tx() as db:
                 for name, roots in children.items():
-                    if roots and scope.mode(self.store.policy(db, cid, name)[1]) != "allow":
+                    if roots and scope.mode(self.store.policy(db, cid, name)[1], self.plugin_defaults) != "allow":
                         hidden.update(roots)
         return tuple(sorted(hidden))
 
@@ -603,7 +605,7 @@ class Resolver:
             with self.store.read_tx() as db:
                 for owner in owners:
                     revision, policy = self.store.policy(db, cid, owner)
-                    if scope.mode(policy) != "allow":
+                    if scope.mode(policy, self.plugin_defaults) != "allow":
                         raise PermissionError(t("approval.scope.same_project", directory=self.store.directory))
                     if owner != scope.project:
                         scope.additional_grants += ((owner, revision),)

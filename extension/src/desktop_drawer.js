@@ -29,6 +29,7 @@ export function mountToolbar() {
       toolbarOnly: true,
       openTab: tab => native.open_tab(tab),
       openService: () => native.open_tab("setup"),
+      dismissDrawer: () => native.dismiss_drawer?.(),
       connectorState: (name, cid) => native.connector_state(name, cid || ""),
       moveAnchor: (dx, dy, final) => native.move_anchor(dx, dy, final),
       reportBounds: (...args) => native.toolbar_bounds(...args),

@@ -65,7 +65,9 @@ function defaultPolicy(connectionId, project, installedPlugins = [], withCommand
   for (const t of project?.tasks ?? []) tasks[t] = "deny";
   const plugins = {};
   for (const pl of installedPlugins) {
-    if (pl?.permissionKey) plugins[pl.permissionKey] = "deny";
+    if (pl?.permissionKey) {
+      plugins[pl.permissionKey] = pl.defaultMode === "allow" || pl.defaultMode === "ask" ? pl.defaultMode : "deny";
+    }
   }
   const base = {
     connectionId,

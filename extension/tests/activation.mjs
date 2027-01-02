@@ -93,6 +93,76 @@ import { MockElement, makeDoc } from "./dom.mjs";
     const btn3 = s3.doc.querySelector('[data-gemini-bridge-host="bottom"]')._shadow.querySelector('[data-action="activate-connector"]');
     assert.equal(btn3?.getAttribute("data-activated"), "true", "localStorage 中的激活路径在 sessionStorage 清空后仍应恢复为已激活");
     s3.ov.destroy();
+
+    // 13D. 网页插件：仅在激活成功时自动关闭抽屉，保留待审批卡片；激活失败（no_editor）保留抽屉
+    const s4 = makePersistScene("/app/close-drawer-ok", []);
+    await new Promise((r) => setTimeout(r, 35));
+    const top4 = s4.doc.querySelector('[data-gemini-bridge-host="top"]')._shadow;
+    const bottom4 = s4.doc.querySelector('[data-gemini-bridge-host="bottom"]')._shadow;
+    bottom4.querySelector('[data-action="open-settings"]').click();
+    assert.ok(top4.querySelector(".gb-drawer"), "点设置按钮后应打开权限设置抽屉");
+    // 先把输入框文本设为已包含官方芯片，触发 already_active 成功路径
+    s4.doc.querySelector('[role="textbox"]').value = "\ufeffGemini Bridge\ufeff ";
+    s4.doc.querySelector('[role="textbox"]').textContent = "\ufeffGemini Bridge\ufeff ";
+    await s4.ov.activateConnector("Gemini Bridge");
+    assert.equal(top4.querySelector(".gb-drawer"), null, "激活成功后应自动关闭权限设置抽屉");
+    s4.ov.destroy();
+
+    // 激活失败（找不到输入框）时应保留抽屉不关闭
+    const s5 = makePersistScene("/app/close-drawer-fail", []);
+    await new Promise((r) => setTimeout(r, 35));
+    const top5 = s5.doc.querySelector('[data-gemini-bridge-host="top"]')._shadow;
+    const bottom5 = s5.doc.querySelector('[data-gemini-bridge-host="bottom"]')._shadow;
+    bottom5.querySelector('[data-action="open-settings"]').click();
+    assert.ok(top5.querySelector(".gb-drawer"), "失败用例前置：应已打开抽屉");
+    const composer5 = s5.doc.querySelector('[data-gemini-bridge-composer="1"]');
+    composer5.children.length = 0;
+    const failRes = await s5.ov.activateConnector("Gemini Bridge");
+    assert.equal(failRes?.status, "no_editor");
+    assert.ok(top5.querySelector(".gb-drawer"), "激活失败时不应关闭已打开的抽屉");
+    s5.ov.destroy();
+
+    // 13E. 桌面端悬浮栏（toolbarOnly）：激活成功且无 ticketError 时调用 dismissDrawer；有 ticketError 时不关闭
+    let dismissCount = 0;
+    let nextDesktopResult = { available: true, active: true, chatPath: "/app/desk-1", ticketFilled: true };
+    const deskDoc = makeDoc(new MockElement("div"));
+    globalThis.document = deskDoc;
+    globalThis.location = { origin: "https://gemini.google.com", pathname: "/app/desk-1" };
+    const deskOv = mountGeminiBridgeOverlay({
+      transport: {
+        mode: "desktop",
+        toolbarOnly: true,
+        supportsTickets: true,
+        defaultConnectorName: "Gemini Bridge",
+        getDashboard: async () => ({
+          service: { state: "ready", version: "0.1.3", port: 47645 },
+          enforcement: "active",
+          capabilities: { sessionTickets: true },
+          projects: [{ id: "demo", path: "/tmp/demo", tasks: [], isDefault: true }],
+          connections: [{ id: "conn_1", label: "Desktop" }],
+          policies: [],
+          plugins: [],
+          pendingCount: 0,
+          activeCalls: [],
+          lastToolCall: null,
+          ownerNotes: [],
+          chatSessions: [],
+        }),
+        listApprovals: async () => ({ items: [] }),
+        listActivity: async () => ({ items: [], nextCursor: null }),
+        connectorState: async () => ({ available: true, active: false, chatPath: "/app/desk-1" }),
+        setConnector: async () => nextDesktopResult,
+        dismissDrawer: () => { dismissCount += 1; },
+      },
+      shadowMode: "open",
+    });
+    await new Promise((r) => setTimeout(r, 35));
+    await deskOv.activateConnector("Gemini Bridge");
+    assert.equal(dismissCount, 1, "桌面端激活且填凭证成功后应通知关闭抽屉");
+    nextDesktopResult = { available: true, active: true, chatPath: "/app/desk-1", ticketError: "Draft changed" };
+    await deskOv.activateConnector("Gemini Bridge");
+    assert.equal(dismissCount, 1, "桌面端存在 ticketError 时不应关闭抽屉");
+    deskOv.destroy();
   } finally {
     globalThis.localStorage = origLocalStorage;
     globalThis.sessionStorage = origSessionStorage;

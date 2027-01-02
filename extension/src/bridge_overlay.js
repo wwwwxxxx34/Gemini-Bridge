@@ -583,6 +583,31 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
     renderAll();
   }
 
+  function closePopupsAfterActivation({ keepConnectorPicker = false } = {}) {
+    if (desktop) return;
+    let wsMenuClosed = false;
+    if (state.composerWsMenuOpen) {
+      state.composerWsMenuOpen = false;
+      wsMenuClosed = true;
+    }
+    if (state.drawerTab) {
+      const savedPicker = keepConnectorPicker ? state.connectorPicker : null;
+      closeDrawerWithSmoothIsland();
+      if (savedPicker) {
+        state.connectorPicker = savedPicker;
+        renderTop();
+      }
+      wsMenuClosed = false;
+    } else if (!keepConnectorPicker && state.connectorPicker) {
+      state.connectorPicker = null;
+      renderAll();
+      wsMenuClosed = false;
+    }
+    if (wsMenuClosed) {
+      renderComposerWorkspaceBadge();
+    }
+  }
+
   function openOrToggleDrawer(tab) {
     if (toolbarOnly) return transport.openTab(tab);
     state.confirmDesktopAuth = null;
@@ -789,6 +814,7 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
       };
     }
     showToast(tr("overlay.toastTokenFilled"), "ok");
+    closePopupsAfterActivation({ keepConnectorPicker: true });
     renderComposerWorkspaceBadge();
     refreshAll(false, true);
   }
@@ -1080,6 +1106,9 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
       if (active) triggerActivateMorph();
       if (result.ticketError) showToast(result.ticketError, "error");
       else if (result.ticketFilled) showToast(tr("overlay.toastTokenFilled"), "ok");
+      if (active && !result.ticketError) {
+        transport.dismissDrawer?.();
+      }
       return { status: active ? "activated" : "deactivated" };
     } catch (err) {
       if (!live.destroyed && version === connectorVersion) {
@@ -1189,13 +1218,16 @@ export function mountGeminiBridgeOverlay({ transport, theme = "dark", shadowMode
         if (shouldFillTicket && !ticketFilledInHook) {
           await fillCurrentChatTicket(activationPath, activationCid, null, { mention: res.name });
         } else if (ticketFilledInHook) {
-          // fillCurrentChatTicket 已提示「凭证已填入草稿，请检查后发送」
+          // fillCurrentChatTicket 已提示「凭证已填入草稿，请检查后发送」并关闭抽屉
         } else if (res.status === "already_active") {
           showToast(tr("overlay.toastAlreadyAttached", { name: res.name }), "ok");
+          closePopupsAfterActivation();
         } else if (res.autoDetected) {
           showToast(tr("overlay.toastAutoDetected", { name: res.name }), "ok");
+          closePopupsAfterActivation();
         } else {
           showToast(tr("overlay.toastActivated", { name: res.name }), "ok");
+          closePopupsAfterActivation();
         }
       } else if (res.status === "needs_choice") {
         state.connectorPicker = {

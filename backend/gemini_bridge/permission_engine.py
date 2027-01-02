@@ -134,7 +134,7 @@ class Permissions:
         self.instance = auth.issuer
         self.store = Store(path, note_instance=self.instance)
         self.plugins = plugins
-        self.resolver = Resolver(projects, self.store, plugins.tools)
+        self.resolver = Resolver(projects, self.store, plugins.tools, getattr(plugins, "default_modes", None))
         self.instruction_deliveries = {}
         auth.ticket_binding = self.ticket_binding
         mcp.permissions = self
@@ -203,6 +203,9 @@ class Permissions:
         if cid not in self.links:
             raise PermissionError(self._text("permission.connection_expired"))
 
+    def _scope_mode(self, scope, policy):
+        return scope.mode(policy, getattr(self.plugins, "default_modes", None))
+
     def power_grant(self):
         cid, scope, revision = active_call.get()
 
@@ -211,7 +214,7 @@ class Permissions:
                 return False
             with self.store.read_tx() as db:
                 current, policy = self.store.policy(db, cid, scope.project)
-            return revision == current and scope.mode(policy) != "deny"
+            return revision == current and self._scope_mode(scope, policy) != "deny"
 
         return (cid, scope.project), still_allowed
 
@@ -257,7 +260,7 @@ class Permissions:
         if not generated and self.resolver.owner(path) != b["project"]:
             raise PermissionError(self._text("permission.transfer_project_changed"))
         scope = Scope(b["project"], tuple(b["rights"]), [], "")
-        project_mode = scope.mode(policy)
+        project_mode = self._scope_mode(scope, policy)
         session_invalid = False
         if isinstance(sess_binding, dict) and sess_binding.get("token"):
             if (
@@ -624,7 +627,7 @@ class Permissions:
                 if session and cur_sess.get("project") != session.get("project"):
                     raise PermissionError(t("permission.session_changed_retry", lang=lang))
                 session = cur_sess
-                project_mode = scope.mode(policy)
+                project_mode = self._scope_mode(scope, policy)
                 mode, session_deny_reason = self.effective_mode(
                     project_mode, scope, session["mode"] if session else None, lang=lang
                 )
@@ -854,14 +857,14 @@ class Permissions:
             raise PermissionError(self._text("permission.operation_target_changed"))
         with self.store.tx() as db:
             rev, policy = self.store.policy(db, cid, scope.project)
-            if rev != revision or scope.mode(policy) == "deny":
+            if rev != revision or self._scope_mode(scope, policy) == "deny":
                 raise PermissionError(self._text("permission.project_permissions_changed"))
             if session is not None:
                 cur_sess = self.store.resolve_chat_session(db, cid, session["token"])
                 if (
                     not cur_sess
                     or cur_sess["revision"] != session["revision"]
-                    or self.effective_mode(scope.mode(policy), scope, cur_sess["mode"])[0] == "deny"
+                    or self.effective_mode(self._scope_mode(scope, policy), scope, cur_sess["mode"])[0] == "deny"
                 ):
                     raise PermissionError(self._text("permission.session_changed_abort"))
                 session = cur_sess
@@ -1089,7 +1092,7 @@ class Permissions:
                 if isinstance(sess_snap, dict):
                     cur_sess = self.store.resolve_chat_session(db, cid, sess_snap.get("token"))
                     session_ok = bool(cur_sess and cur_sess["revision"] == sess_snap.get("revision"))
-                proj_mode = scope.mode(policy)
+                proj_mode = self._scope_mode(scope, policy)
                 eff_mode, _ = self.effective_mode(proj_mode, scope, cur_sess["mode"] if cur_sess else None)
                 mode_ok = (
                     (proj_mode == "allow" and eff_mode != "deny")

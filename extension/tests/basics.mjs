@@ -231,6 +231,30 @@ import { MockElement, makeBtn, makeDoc } from "./dom.mjs";
   );
   assert.equal(webSummary.mode, "custom");
   assert.equal(webSummary.barLabel, "自定义 · Web 预览与截图自动放行");
+
+  // 2F-b. 声明 defaultMode: "allow" 的插件在审批预设与存量缺省策略下保持默认允许，其他插件保持默认拒绝/询问
+  const mixedPlugins = [
+    { permissionKey: "web", name: "Web 预览与截图", defaultMode: "allow" },
+    { permissionKey: "godot", name: "Godot" },
+  ];
+  const approveWithWeb = buildPresetPolicy("approve", "conn_1", { id: "webapp", tasks: [] }, mixedPlugins, true);
+  assert.equal(approveWithWeb.plugins.web, "allow");
+  assert.equal(approveWithWeb.plugins.godot, "ask");
+  const approveWebSummary = describePolicySummary(approveWithWeb, { id: "webapp", tasks: [] }, mixedPlugins);
+  assert.equal(approveWebSummary.mode, "approve");
+  assert.equal(approveWebSummary.barLabel, "审批");
+  const legacyApproveSummary = describePolicySummary(
+    { read: "allow", write: "allow", delete: "ask", push: "ask", power: "ask", command: "allow", commandAllowPrefixes: [], tasks: {}, plugins: { godot: "ask" } },
+    { id: "webapp", tasks: [] },
+    mixedPlugins
+  );
+  assert.equal(legacyApproveSummary.mode, "approve");
+  const explicitDenyWebSummary = describePolicySummary(
+    { read: "allow", write: "allow", delete: "ask", push: "ask", power: "ask", command: "allow", commandAllowPrefixes: [], tasks: {}, plugins: { web: "deny", godot: "ask" } },
+    { id: "webapp", tasks: [] },
+    mixedPlugins
+  );
+  assert.equal(explicitDenyWebSummary.mode, "custom");
   assert.equal(formatAction("read_image"), "查看项目图片");
   assert.equal(formatAction("web_screenshot"), "本机网页截图检查");
   assert.equal(formatAction("web_interact"), "本机网页交互与截图");

@@ -613,3 +613,26 @@ class ToolbarTest(TestCase):
 
         dll.dwmapi.DwmSetWindowAttribute.assert_called_once()
         form.Show.assert_called_once()
+
+    def test_dismiss_drawer_preserves_approval_tabs(self):
+        import threading
+        from gemini_bridge.desktop_ui import DesktopBridgeApi
+
+        self.api.dismiss_drawer()
+        self.host.api.dismiss_drawer.assert_called_once_with(keep_approval=True)
+
+        ui_api = DesktopBridgeApi()
+        drawer = SimpleNamespace(lock=threading.RLock(), owner="island", tab="settings", dismiss=Mock())
+        ui_api._drawer = drawer
+        ui_api.dismiss_drawer(keep_approval=True)
+        drawer.dismiss.assert_called_once()
+
+        drawer.dismiss.reset_mock()
+        drawer.tab = "approval:apr_1"
+        ui_api.dismiss_drawer(keep_approval=True)
+        drawer.dismiss.assert_not_called()
+
+        drawer.tab = "settings"
+        drawer.owner = "notification"
+        ui_api.dismiss_drawer(keep_approval=True)
+        drawer.dismiss.assert_not_called()

@@ -3,6 +3,10 @@
 
 import { getLang, t } from "./i18n.js";
 
+export function pluginDefaultMode(pl) {
+  return pl?.defaultMode === "allow" || pl?.defaultMode === "ask" ? pl.defaultMode : "deny";
+}
+
 export function buildPresetPolicy(mode, connectionId, project, installedPlugins = [], withCommand = false) {
   const val = mode === "auto" ? "allow" : "ask";
   const local = project && !project.driveRoot && !project.driveRootDisabled ? "allow" : val;
@@ -10,7 +14,10 @@ export function buildPresetPolicy(mode, connectionId, project, installedPlugins 
   for (const t of project?.tasks ?? []) tasks[t] = val;
   const plugins = {};
   for (const pl of installedPlugins) {
-    if (pl?.permissionKey) plugins[pl.permissionKey] = val;
+    if (pl?.permissionKey) {
+      plugins[pl.permissionKey] =
+        mode === "auto" ? "allow" : pluginDefaultMode(pl) === "allow" ? "allow" : val;
+    }
   }
   const policy = {
     connectionId,
@@ -48,9 +55,12 @@ export function describePolicySummary(rawPolicy, project, installedPlugins = [])
   const pluginLabels = new Map(
     pluginsList.filter((pl) => pl?.permissionKey).map((pl) => [pl.permissionKey, pl.name || pl.label || pl.permissionKey])
   );
+  const pluginDefaultMap = new Map(
+    pluginsList.filter((pl) => pl?.permissionKey).map((pl) => [pl.permissionKey, pluginDefaultMode(pl)])
+  );
 
   const taskVal = (t) => policy.tasks?.[t] ?? "deny";
-  const pluginVal = (k) => policy.plugins?.[k] ?? "deny";
+  const pluginVal = (k) => policy.plugins?.[k] ?? (pluginDefaultMap.get(k) || "deny");
   const hasCommand = Object.prototype.hasOwnProperty.call(policy, "command");
   const cmdVal = hasCommand ? policy.command : null;
   const cmdPrefixes =
@@ -87,7 +97,7 @@ export function describePolicySummary(rawPolicy, project, installedPlugins = [])
       policy.delete === "ask" && policy.push === "ask" && policy.power === "ask" &&
       (!hasCommand || (cmdVal === local && cmdPrefixes.length === 0)) &&
       taskNames.every(name => taskVal(name) === "ask") &&
-      pluginKeys.every(key => pluginVal(key) === "ask")) {
+      pluginKeys.every(key => pluginVal(key) === (pluginDefaultMap.get(key) === "allow" ? "allow" : "ask"))) {
     return {
       mode: "approve",
       label: t("policy.approve"),

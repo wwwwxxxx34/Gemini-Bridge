@@ -604,6 +604,11 @@ class ToolbarApi:
             tab="activity" if tab == "records" else tab, anchor=(x, y, x + w, y + h)
         )
 
+    def dismiss_drawer(self):
+        dismiss = getattr(self._host.api, "dismiss_drawer", None)
+        if callable(dismiss):
+            dismiss(keep_approval=True)
+
     def reset_anchor(self):
         from .desktop_island import DEFAULT_ANCHOR
 

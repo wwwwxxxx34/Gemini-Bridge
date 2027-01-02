@@ -142,6 +142,7 @@ class WebPlugin:
     description: str = "在独立无头浏览器中查看本机开发网页、操作界面和读取错误。"
     permission_key: str = "web"
     risk: str = "normal"
+    default_mode: str = "allow"
 
     def register_tools(self, ctx):
         mcp = ctx.mcp
@@ -180,7 +181,7 @@ class WebPlugin:
                 store = ctx.mcp.permissions.store
                 with store.tx() as db:
                     _, policy = store.policy(db, cid, scope.project)
-                return policy.get("plugins", {}).get("web") in {"ask", "allow"}
+                return policy.get("plugins", {}).get("web", self.default_mode) in {"ask", "allow"}
 
             return cid, scope.project, authorized
 

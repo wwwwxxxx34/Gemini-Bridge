@@ -37,3 +37,16 @@ class IndependentPolicyTests(unittest.TestCase):
             self.store.save("demo", dict(policy, command="deny"), 0, self.projects, {"web"}, commands=True)
         self.assertEqual(conflict.exception.code, "revision_conflict")
         self.assertEqual(self.read("a"), saved)
+
+    def test_plugin_default_mode_applies_only_when_unset(self):
+        from gemini_bridge.permission_scope import Scope
+
+        web_scope = Scope("demo", ("plugin:web",), [], "")
+        godot_scope = Scope("demo", ("plugin:godot",), [], "")
+        defaults = {"web": "allow", "godot": "deny"}
+
+        self.assertEqual(web_scope.mode({}, defaults), "allow")
+        self.assertEqual(web_scope.mode({"plugins": {}}, defaults), "allow")
+        self.assertEqual(web_scope.mode({"plugins": {"web": "ask"}}, defaults), "ask")
+        self.assertEqual(web_scope.mode({"plugins": {"web": "deny"}}, defaults), "deny")
+        self.assertEqual(godot_scope.mode({}, defaults), "deny")
